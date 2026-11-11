@@ -64,7 +64,7 @@ function drawFrame(): void {
     const ctx = canvas.getContext('2d')!;
 
     Core.Draw.resizeHDPICanvas(canvas, dimensions, dimensions);
-    
+
     ctx.drawImage(checkerBGBuff, 0, 0, canvas.width, canvas.height);
 
     if (props.sprite && props.sprite.frames[curFrameIdx.value] != null){
@@ -134,6 +134,8 @@ function newSpriteSelection(): void {
     }
 
     curFrameIdx.value = props.startFrame;
+
+    pauseAnimation();
 
     nextTick(()=>{
         drawFrame();
