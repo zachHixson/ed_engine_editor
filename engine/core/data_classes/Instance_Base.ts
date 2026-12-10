@@ -4,6 +4,12 @@ import { Draw, Sprite, Room, Node_Enums } from '@engine/core/core';
 import { mod as edmod, u32ToVec2, vec2ToU32 } from '@engine/core/Util';
 import type { AssetMap } from '@engine/core/interfaces';
 import type Engine from '@engine/Engine';
+import type { Cached_Generator } from '@engine/core/Cached_Generator';
+
+export type IDMapGroup<T, U> = {
+    assetIDs: Cached_Generator<T, U>,
+    instanceIDs: Cached_Generator<T, U>,
+};
 
 export const enum InstanceAnimEvent {
     START = 1,
@@ -54,7 +60,7 @@ export abstract class Instance_Base{
     protected _onGround: boolean = false;
     protected _zDepthOverride: number | null = null;
 
-    id: number;
+    id: symbol;
     name: string;
     pos: Vec2;
     lastPos: Vec2 = new Vec2();
@@ -71,7 +77,7 @@ export abstract class Instance_Base{
     flipV: boolean = false;
     backAnim = 1;
 
-    constructor(id: number, pos: Readonly<Vec2> = new Vec2()){
+    constructor(id: symbol, pos: Readonly<Vec2> = new Vec2()){
         this.id = id;
         this.name = this.id.toString();
         this.pos = pos.clone();
@@ -79,9 +85,9 @@ export abstract class Instance_Base{
 
     //Basic data getters
     abstract get TYPE(): INSTANCE_TYPE;
-    abstract get sourceId(): number | string;
+    abstract get sourceId(): symbol;
     abstract clone(): Instance_Base;
-    abstract toSaveData(): [...InstanceBaseSave, ...unknown[]];
+    abstract toSaveData(idMaps: IDMapGroup<symbol, number>): [...InstanceBaseSave, ...unknown[]];
     abstract needsPurge(assetMap: AssetMap): boolean;
 
     //Rendering getters
@@ -118,7 +124,7 @@ export abstract class Instance_Base{
     get applyGravity(){return false};
     set applyGravity(newVal: boolean){};
     get totalVelocity(){return this._cachedTotalVelocity as Readonly<Vec2>};
-    abstract get frameDataId(): number | string;
+    abstract get frameDataId(): symbol;
     abstract get frameData(): Array<ImageData>;
 
     get hasCollisionEvent(){return false};
@@ -251,8 +257,8 @@ export abstract class Instance_Base{
         this.pos.copy(newPos);
     }
 
-    loadBaseSaveData(data: [...InstanceBaseSave, ...unknown[]]): void {
-        this.id = data[0];
+    loadBaseSaveData(data: [...InstanceBaseSave, ...unknown[]], idMaps: IDMapGroup<number, symbol>): void {
+        this.id = idMaps.instanceIDs.getVal(data[0]);
         this.name = data[1];
         this.pos = u32ToVec2(data[3]);
         this._zDepthOverride = data[4] != '' ? data[4] : null;
@@ -265,9 +271,9 @@ export abstract class Instance_Base{
         this.animFrame = this.startFrame;
     }
 
-    getBaseSaveData(): InstanceBaseSave {
+    getBaseSaveData(idMaps: IDMapGroup<symbol, number>): InstanceBaseSave {
         return [
-            this.id,
+            idMaps.instanceIDs.getVal(this.id),
             this.name,
             this.TYPE,
             vec2ToU32(this.pos),

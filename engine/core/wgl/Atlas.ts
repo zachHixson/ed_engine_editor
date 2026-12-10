@@ -6,12 +6,12 @@ export class Atlas {
     private _atlasSize: number;
     private _tileCount: number;
     private _generateMipmaps: boolean;
-    private _imageInfo = new Map<number | string, {
+    private _imageInfo = new Map<symbol, {
         location: number,
         length: number,
         uses: number
     }>();
-    private _assignment: Array<number | string | null>;
+    private _assignment: Array<symbol | null>;
     private _atlasTexture: WebGLTexture;
     private _lastFoundLength: number = 0;
     private _lastFoundIdx: number | null = null;
@@ -62,7 +62,7 @@ export class Atlas {
         for (let i = 0; searching && i < this._assignment.length; i++){
             const curId = this._assignment[i];
             const occupied = curId != null;
-            const infoGet = this._imageInfo.get(curId ?? -1);
+            const infoGet = curId ? this._imageInfo.get(curId) : null;
             const inUse = infoGet ? infoGet.uses > 0 : false;
 
             if (occupied && inUse){
@@ -130,7 +130,7 @@ export class Atlas {
         }
     }
 
-    checkExists(id: number | string): boolean {
+    checkExists(id: symbol): boolean {
         return !!this._imageInfo.get(id);
     }
 
@@ -138,7 +138,7 @@ export class Atlas {
         return this._getFreeIdx(length) != null;
     }
 
-    getImageOffset(id: number | string, frameOffset: number): Vec2 {
+    getImageOffset(id: symbol, frameOffset: number): Vec2 {
         const get = this._imageInfo.get(id);
 
         if (!get){
@@ -149,7 +149,7 @@ export class Atlas {
         return Vec2.fromArray(this._calculateOffsetPosition(get.location + frameOffset));
     }
 
-    addImage(id: number | string, image: Array<ImageData>, incrementUsage = true): void {
+    addImage(id: symbol, image: Array<ImageData>, incrementUsage = true): void {
         if (this.checkExists(id)){
             console.warn('Warning: Adding image that already exists in atlas. Use "atlas.checkExists" first');
             return;
@@ -192,7 +192,7 @@ export class Atlas {
         this._gl.texParameteri(this._gl.TEXTURE_2D, this._gl.TEXTURE_WRAP_T, this._gl.CLAMP_TO_EDGE);
     }
 
-    updateImage(id: number | string, image: ImageData[]): void {
+    updateImage(id: symbol, image: ImageData[]): void {
         const imageInfo = this._imageInfo.get(id);
 
         if (!imageInfo){
@@ -203,7 +203,7 @@ export class Atlas {
         this._writeImage(imageInfo.location, image);
     }
 
-    incrementUsage(id: number | string): void {
+    incrementUsage(id: symbol): void {
         const info = this._imageInfo.get(id);
 
         if (!info){
@@ -214,7 +214,7 @@ export class Atlas {
         info.uses++;
     }
 
-    decrementUsage(id: number | string): void {
+    decrementUsage(id: symbol): void {
         const info = this._imageInfo.get(id);
 
         if (!info){

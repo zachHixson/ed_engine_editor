@@ -10,11 +10,13 @@ import {
     NodeSave,
     iInput,
     parseSavedInputValue,
+    NodeIDMaps,
 } from "@engine/core/core";
 import { listConvert } from "./core/nodes/Socket_Conversions";
 import Engine from "./Engine";
 import Logic from "./Logic";
-import { SOCKET_TYPE, type SocketTypeLookup } from "./core/nodes/Node_Enums";
+import { type SocketTypeLookup } from "./core/nodes/Node_Enums";
+import { type Widget } from "./core/nodes/Widget";
 
 export interface iEventData {
     trigger?: string;
@@ -24,7 +26,7 @@ export default class Node implements iEngineNode {
     private _nodeData: unknown = null as unknown;
 
     template: iNodeTemplate;
-    nodeId: number;
+    nodeId: symbol;
     parentScript: iEngineLogic;
     graphId: number;
     engine: Engine;
@@ -37,7 +39,7 @@ export default class Node implements iEngineNode {
     outputs: iEngineNode["outputs"] = new Map();
     execute: ((eventContext: iEventContext, data: iEventData)=>void) | null = null;
 
-    constructor(nodeSaveData: NodeSave, logic: Logic, engine: Engine){
+    constructor(nodeSaveData: NodeSave, idMaps: NodeIDMaps<number, symbol>, logic: Logic, engine: Engine){
         const template = NodeMap.get(nodeSaveData[0])!;
 
         this.engine = engine;
@@ -45,11 +47,11 @@ export default class Node implements iEngineNode {
         template.beforeLoad?.call(this, nodeSaveData);
 
         this.template = template;
-        this.nodeId = nodeSaveData[1];
+        this.nodeId = idMaps.nodeIDs.getVal(nodeSaveData[1]);
         this.parentScript = logic;
         this.graphId = nodeSaveData[2];
         this.isEvent = template.isEvent ?? false;
-        this.widgetData = nodeSaveData[5] ?? null;
+        this.widgetData = this._loadWidgetData(nodeSaveData[5], this.template.widget, idMaps);
 
         template.inTriggers?.forEach(trigger => {
             const {execute} = trigger;
@@ -110,6 +112,20 @@ export default class Node implements iEngineNode {
 
         this.template.afterLoad?.call(this, nodeSaveData);
         this.template.init?.call(this);
+    }
+
+    private _loadWidgetData(data: unknown, widget: (()=>Widget) | undefined, idMaps: NodeIDMaps<number, symbol>): unknown {
+        if (!widget) {
+            return null;
+        }
+
+        const widgetObj = widget();
+
+        if (widgetObj.fromSaveData) {
+            return widgetObj.fromSaveData(data, idMaps);
+        }
+
+        return data;
     }
 
     private _getOutputData(outputName: string, eventContext: iEventContext): unknown {

@@ -72,7 +72,7 @@ function registerConnectEvents(): void {
     window.addEventListener('mouseup', mouseUp, {once: true});
 }
 
-function relink(nodeInfoMap: Map<number, iRelinkInfo>): void {
+function relink(nodeInfoMap: Map<symbol, iRelinkInfo>): void {
     const connectionObj = props.connectionObj;
 
     if (!(connectionObj.startNode && connectionObj.endNode)) return;

@@ -15,6 +15,7 @@ import {
     ConnectionSave,
 } from '@engine/core/core';
 import { SOCKET_TYPE } from './core/nodes/Node_Enums';
+import { Cached_Generator } from './core/Cached_Generator';
 
 export default class Logic implements iEngineLogic {
     private static _curEventKey = 0;
@@ -22,15 +23,19 @@ export default class Logic implements iEngineLogic {
     private _nodes: Node[] = [];
     private _localVariableDefaults: Map<string, iEngineVariable> = new Map();
 
-    id: number;
+    id: symbol;
     name: string;
     graphNames = new Map<number, string>();
-    events: Map<string, Node[]> = new Map();
+    events = new Map<string, Node[]>();
 
-    constructor(logicData: LogicSave, engine: Engine){
-        this.id = logicData[0];
+    constructor(logicData: LogicSave, assetIDs: Cached_Generator<number, symbol>, engine: Engine){
+        this.id = assetIDs.getVal(logicData[0]);
         this.name = logicData[1];
 
+        const nodeIDMaps = {
+            assetIDs,
+            nodeIDs: new Cached_Generator<number, symbol>(()=>Symbol()),
+        };
         const nodeMap = new Map<number, Node>();
         const graphList = logicData[4];
         const nodeDataList = logicData[5];
@@ -41,7 +46,7 @@ export default class Logic implements iEngineLogic {
 
         //create all nodes
         nodeDataList.forEach((nodeData: NodeSave) => {
-            const newNode = new Node(nodeData, this, engine);
+            const newNode = new Node(nodeData, nodeIDMaps, this, engine);
             nodeMap.set(nodeData[1], newNode);
             this._nodes.push(newNode);
 

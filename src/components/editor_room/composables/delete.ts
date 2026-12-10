@@ -5,7 +5,7 @@ import { RoomMainEventBus, ROOM_ACTION } from '../RoomMain.vue';
 import { useRoomEditorStore, ROOM_TOOL_TYPE } from '@/stores/RoomEditor';
 import Core from '@/core';
 
-export type DeleteProps = {actionType: ROOM_ACTION.DELETE, instId?: number, instRefList?: Core.Instance_Base[]};
+export type DeleteProps = {actionType: ROOM_ACTION.DELETE, instId?: symbol, instRefList?: Core.Instance_Base[]};
 
 export function useDelete(args: iActionArguments){
 

@@ -4,14 +4,15 @@ import { Instance_Base, InstanceBaseSave } from "./Instance_Base";
 import { Sprite } from "./Sprite";
 import { u32ToVec2 } from "@engine/core/Util";
 import type { AssetMap } from "@engine/core/interfaces";
+import type { IDMapGroup } from "./Instance_Base";
 
 export type InstanceSpriteSave = [
     ...InstanceBaseSave,
-    spriteId: number,
+    spriteId: number | '',
 ];
 
 export class Instance_Sprite extends Instance_Base {
-    static DEFAULT_SPRITE_ICON_ID = 'SPRITE_ICON';
+    static DEFAULT_SPRITE_ICON_ID = Symbol('INSTANCE_SPRITE_ICON');
     static DEFAULT_SPRITE_ICON = [new ImageData(Sprite.DIMENSIONS, Sprite.DIMENSIONS)];
 
     private _useIcon = false;
@@ -19,14 +20,14 @@ export class Instance_Sprite extends Instance_Base {
     startFrameOverride: number = 0;
     fpsOverride: number = 6;
 
-    constructor(id: number, pos = new Vec2(), sprite: Sprite | null){
+    constructor(id: symbol, pos = new Vec2(), sprite: Sprite | null){
         super(id, pos);
         this._sprite = sprite;
-        this.name = (this._sprite?.name ?? 'Sprite') + '_' + this.id;
+        this.name = "";
     }
 
     get TYPE(){return INSTANCE_TYPE.SPRITE}
-    get sourceId(){return this.sprite?.id ?? -1}
+    get sourceId(){return this.sprite?.id ?? Symbol()}
     get startFrame(){return this.startFrameOverride}
     set startFrame(frame: number){
         if (!this.sprite) return;
@@ -48,17 +49,17 @@ export class Instance_Sprite extends Instance_Base {
     get frameData(){return this._useIcon || !this.renderable ? Instance_Sprite.DEFAULT_SPRITE_ICON : this.sprite!.frames}
 
     override clone(): Instance_Sprite {
-        const clone = new Instance_Sprite(0, new Vec2(), this.sprite);
+        const clone = new Instance_Sprite(Symbol(), new Vec2(), this.sprite);
         Object.assign(clone, this);
         clone.pos = this.pos.clone();
 
         return clone;
     }
 
-    override toSaveData(): InstanceSpriteSave {
+    override toSaveData(idMaps: IDMapGroup<symbol, number>): InstanceSpriteSave {
         return [
-            ...this.getBaseSaveData(),
-            this.sprite?.id ?? -1,
+            ...this.getBaseSaveData(idMaps),
+            this.sprite ? idMaps.assetIDs.getVal(this.sprite.id) : -1,
         ];
     }
 
@@ -67,13 +68,15 @@ export class Instance_Sprite extends Instance_Base {
         return !assetMap.sprite.get(this.sprite.id);
     }
 
-    static fromSaveData(data: InstanceSpriteSave, spriteMap: Map<number, Sprite>): Instance_Sprite {
-        const id = data[0];
-        const spriteID = data[10];
+    static fromSaveData(data: InstanceSpriteSave, idMaps: IDMapGroup<number, symbol>, spriteMap: Map<symbol, Sprite>): Instance_Sprite {
+        const id = idMaps.instanceIDs.getVal(data[0]);
         const pos = data[3];
-        const spriteAsset = spriteID >= 0 ? spriteMap.get(spriteID)! : null;
+        const spriteAsset = data[10] == '' ? null :
+            spriteMap.get(
+                idMaps.assetIDs.getVal(data[10])
+            )!;
         const newSprite = new Instance_Sprite(id, u32ToVec2(pos), spriteAsset);
-        newSprite.loadBaseSaveData(data);
+        newSprite.loadBaseSaveData(data, idMaps);
         return newSprite;
     }
 }

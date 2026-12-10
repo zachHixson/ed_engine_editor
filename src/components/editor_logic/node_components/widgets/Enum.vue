@@ -11,18 +11,18 @@ import type { WidgetEnum } from '@engine/core/nodes/Widget';
 import { computed, nextTick, onMounted } from 'vue';
 import { useI18nStore } from '@/stores/I18n';
 
-type EnumOption = NonNullable<WidgetEnum['widget']['options']['items']>[number]
+type EnumOption = NonNullable<WidgetEnum['options']['items']>[number]
 
 const { t, te } = useI18nStore();
 
 const props = defineProps<{
     widget: unknown,
     widgetData: unknown,
-    setWidgetData: (data: WidgetEnum['widget']['data'], commit?: boolean)=>void,
+    setWidgetData: (data: WidgetEnum['data'], commit?: boolean)=>void,
 }>();
 
 const enumOptions = computed<Array<EnumOption>>(()=>{
-    const widget = props.widget as WidgetEnum['widget'];
+    const widget = props.widget as WidgetEnum;
 
     if (widget.options.stringItems){;
         widget.options.items = widget.options.stringItems.map<EnumOption>(i => ({
@@ -44,14 +44,12 @@ const selectWidth = computed(()=>{
 
     textSizeCtx.font = '15px Arial';
 
-    const nodeKey = 'node.' + enumOptions.value[0].value;
+    const nodeKey = enumOptions.value[0].name;
     const nodeText = te(nodeKey) ? t(nodeKey) : '';
     let largest = textSizeCtx.measureText(nodeText).width;
 
-    enumOptions.value.forEach(({ name, value }: EnumOption) => {
-        const key = 'node.' + value
-        const curText = te(key) ? t(key) : name;
-        const curLength = textSizeCtx.measureText(curText).width;
+    enumOptions.value.forEach(({ name }: EnumOption) => {
+        const curLength = textSizeCtx.measureText(name).width;
 
         if (curLength > largest){
             largest = curLength;
@@ -62,9 +60,9 @@ const selectWidth = computed(()=>{
 
     return `${largest + 20}px`;
 });
-const enumValue = computed(()=>(<WidgetEnum['widget']['data']>props.widgetData) ?? enumOptions.value[0]);
-const showSearch = computed(()=>(<WidgetEnum['widget']>props.widget).options.showSearch);
-const showThumbnail = computed(()=>(<WidgetEnum['widget']>props.widget).options.showThumbnail);
+const enumValue = computed(()=>(<WidgetEnum['data']>props.widgetData) ?? enumOptions.value[0]);
+const showSearch = computed(()=>(<WidgetEnum>props.widget).options.showSearch);
+const showThumbnail = computed(()=>(<WidgetEnum>props.widget).options.showThumbnail);
 
 onMounted(()=>{
     nextTick(()=>{

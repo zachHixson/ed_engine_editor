@@ -13,7 +13,7 @@ const props = defineProps<{
 
 const globalDecoratorPath = decoratorMap.get('global_variable')!;
 
-const infoWidget = computed(()=><WidgetVarInfo['widget']>props.widget);
+const infoWidget = computed(()=><WidgetVarInfo>props.widget);
 const varName = computed(()=>infoWidget.value.options?.name ?? "Undefined");
 const varType = computed(()=>t(`node.${infoWidget.value.options?.type}`));
 const isGlobal = computed(()=>infoWidget.value.options?.isGlobal);

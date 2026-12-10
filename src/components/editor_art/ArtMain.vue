@@ -34,7 +34,7 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{
-    assetChanged: [number],
+    assetChanged: [symbol],
     dialogOpen: [DialogBoxProps],
 }>();
 

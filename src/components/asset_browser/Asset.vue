@@ -104,35 +104,33 @@ function rename(): void {
 }
 
 function stopRenaming(): void {
-    if (isRenaming.value){
-        isRenaming.value = false;
-        emit('renamed', {asset: props.asset, oldName: oldName.value});
-        document.removeEventListener('keydown', onEnterPress);
-    }
+    if (!isRenaming.value) return;
+    isRenaming.value = false;
+    emit('renamed', {asset: props.asset, oldName: oldName.value});
+    document.removeEventListener('keydown', onEnterPress);
 }
 
 function onEnterPress(event: KeyboardEvent): void {
-    if (event.key == 'Enter'){
-        stopRenaming();
-    }
+    if (event.key != 'Enter') return;
+    stopRenaming();
 }
 
-function drawThumbnail(id?: number): void {
+function drawThumbnail(id?: symbol): void {
     const needsDraw = !drawn || id == props.asset.id || id == undefined;
 
     thumbnail.value = props.asset.thumbnail;
 
-    if (needsDraw && thumbnail.value && isVisible.value){
-        const canvas = thumbnailRef.value!;
-        const ctx = canvas.getContext('2d')!;
-        const scaleFac = canvas.width / thumbnail.value.width;
+    if (!(needsDraw && thumbnail.value && isVisible.value)) return;
 
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-        ctx.scale(scaleFac, scaleFac);
-        ctx.drawImage(thumbnail.value, 0, 0, thumbnail.value.width, thumbnail.value.height);
-        ctx.resetTransform();
-        drawn = true;
-    }
+    const canvas = thumbnailRef.value!;
+    const ctx = canvas.getContext('2d')!;
+    const scaleFac = canvas.width / thumbnail.value.width;
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.scale(scaleFac, scaleFac);
+    ctx.drawImage(thumbnail.value, 0, 0, thumbnail.value.width, thumbnail.value.height);
+    ctx.resetTransform();
+    drawn = true;
 }
 </script>
 

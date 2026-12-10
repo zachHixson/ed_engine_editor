@@ -2,6 +2,7 @@ import { Asset_Base, AssetSave } from './Asset_Base';
 import { CATEGORY_ID } from '@engine/core/Enums';
 import { Sprite } from './Sprite';
 import { iEngineLogic } from '@engine/core/LogicInterfaces';
+import type { Cached_Generator } from '@engine/core/Cached_Generator';
 
 export enum OBJECT_EXIT_TYPES {
     TO_DESTINATION = 'TD',
@@ -41,7 +42,7 @@ export class Game_Object extends Asset_Base {
     exitBehavior: OBJECT_EXIT_TYPES = OBJECT_EXIT_TYPES.TO_DESTINATION;
     keepCameraSettings: boolean = true;
     customLogic: boolean = false;
-    logicScriptId: number | null = null;
+    logicScriptID: symbol | null = null;
     logicScript: iEngineLogic | null = null;
     groups: string[] = [];
 
@@ -66,11 +67,11 @@ export class Game_Object extends Asset_Base {
         return clone;
     }
 
-    toSaveData(): GameObjectSave {
+    toSaveData(assetIDs: Cached_Generator<symbol, number>): GameObjectSave {
         return [
-            ...this.getBaseAssetData(),
+            ...this.getBaseAssetData(assetIDs),
             this._startFrame,
-            this.sprite?.id ?? '',
+            this.sprite?.id ? assetIDs.getVal(this.sprite.id) : '',
             this.fps,
             +this.animLoop as (0 | 1),
             +this.animPlaying as (0 | 1),
@@ -81,20 +82,22 @@ export class Game_Object extends Asset_Base {
             this.exitBehavior,
             +this.keepCameraSettings as (0 | 1),
             +this.customLogic as (0 | 1),
-            this.logicScriptId ?? '',
+            this.logicScriptID ? assetIDs.getVal(this.logicScriptID) : '',
             this.groups,
         ];
     }
 
-    static fromSaveData(data: GameObjectSave, spriteMap: Map<number, Sprite>): Game_Object {
-        return new Game_Object()._loadSaveData(data, spriteMap);
+    static fromSaveData(data: GameObjectSave, assetIDs: Cached_Generator<number, symbol>, spriteMap: Map<symbol, Sprite>, logicMap?: Map<symbol, iEngineLogic>): Game_Object {
+        return new Game_Object()._loadSaveData(data, assetIDs, spriteMap, logicMap);
     }
 
-    private _loadSaveData(data: GameObjectSave, spriteMap: Map<number, Sprite>, logicMap?: Map<number, iEngineLogic>): Game_Object {
-        this.loadBaseAssetData(data);
+    private _loadSaveData(data: GameObjectSave, assetIDs: Cached_Generator<number, symbol>, spriteMap: Map<symbol, Sprite>, logicMap?: Map<symbol, iEngineLogic>): Game_Object {
+        this.loadBaseAssetData(data, assetIDs);
+
+        const spriteId = data[4] == '' ? null : assetIDs.getVal(data[4]);
 
         this._startFrame = data[3];
-        this.sprite = data[4] ? spriteMap.get(data[4])! : null;
+        this.sprite = spriteId ? spriteMap.get(spriteId)! : null;
         this.fps = data[5];
         this.animLoop = !!data[6];
         this.animPlaying = !!data[7];
@@ -105,9 +108,10 @@ export class Game_Object extends Asset_Base {
         this.exitBehavior = data[12] as OBJECT_EXIT_TYPES;
         this.keepCameraSettings = !!data[13];
         this.customLogic = !!data[14];
-        this.logicScriptId = data[15] == '' ? null : data[15];
-        this.logicScript = logicMap?.get(this.logicScriptId!) ?? null;
+        this.logicScriptID = data[15] != '' ? assetIDs.getVal(data[15]) : null;
+        this.logicScript = logicMap?.get(this.logicScriptID!) ?? null;
         this.groups = data[16];
+
         return this;
     }
 

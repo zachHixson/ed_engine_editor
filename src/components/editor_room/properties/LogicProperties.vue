@@ -46,7 +46,7 @@ function setInstanceName(newName: string): void {
         </div>
         <div class="control">
             <label for="name">{{t('room_editor.instance_name')}}:</label>
-            <input id="name" type="text" :value="selectedLogic.name" v-tooltip="t('room_editor.tt_inst_name')"
+            <input id="name" type="text" :value="selectedLogic.name" v-tooltip="t('room_editor.tt_inst_name')" :placeholder="logicName"
                 @change="setInstanceName(($event.target as HTMLInputElement).value)" v-input-active/>
         </div>
         <GroupList

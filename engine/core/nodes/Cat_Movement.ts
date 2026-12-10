@@ -2,7 +2,7 @@ import { Vec2 } from "linearz";
 import { iInput, iNodeTemplate } from "./iNodeTemplate";
 import { SOCKET_TYPE } from './Node_Enums';
 import { iEditorNode, iEngineNode, iEventContext } from '@engine/core/LogicInterfaces';
-import { Instance_Base, Sprite, Util, Node_Enums, WidgetDirection, Instance_Object } from '@engine/core/core';
+import { Instance_Base, Sprite, Util, Node_Enums, WidgetDirection } from '@engine/core/core';
 import { WIDGET_TYPE } from "@engine/core/core";
 
 const catMovement: iNodeTemplate[] = [];
@@ -212,7 +212,7 @@ export default catMovement;
     function setVelocity(this: iEngineNode, eventContext: iEventContext): void {
         const instance = this.throwOnNullInput(instInp, eventContext, 'null_instance', false) ?? eventContext.instance;
         const speed = this.getInput(speedInp, eventContext);
-        const direction = Vec2.fromArray(<WidgetDirection['widget']['data']>this.widgetData);
+        const direction = Vec2.fromArray(<WidgetDirection['data']>this.widgetData);
 
         if (instance != Node_Enums.THROWN){
             instance.velocity.copy(direction.multiplyScalar(speed));
@@ -224,12 +224,13 @@ export default catMovement;
     const setVelocityNode = {
         id: 'set_velocity',
         category,
-        widget: {
+        widget: ()=>({
             type: WIDGET_TYPE.DIRECTION,
             options: {
                 startDir: [1, 0],
             },
-        },
+            data: [1, 0],
+        }),
         inTriggers: [
             {id: '_i', execute: setVelocity}
         ],
@@ -249,7 +250,7 @@ export default catMovement;
     function moveDirection(this: iEngineNode, eventContext: iEventContext): void {
         const instance = this.throwOnNullInput(instInp, eventContext, 'null_instance', false) ?? eventContext.instance;
         const speed = this.getInput(speedInp, eventContext);
-        const direction = Vec2.fromArray(<WidgetDirection['widget']['data']>this.widgetData);
+        const direction = Vec2.fromArray(<WidgetDirection['data']>this.widgetData);
         const velocity = direction.scale(speed);
 
         if (instance != Node_Enums.THROWN){
@@ -262,12 +263,10 @@ export default catMovement;
     const moveDirectionNode = {
         id: 'move_direction',
         category,
-        widget: {
+        widget: ()=>({
             type: WIDGET_TYPE.DIRECTION,
-            options: {
-                startDir: [1, 0],
-            },
-        },
+            data: [1, 0],
+        }),
         inTriggers: [
             {id: '_i', execute: moveDirection},
         ],
@@ -287,7 +286,7 @@ export default catMovement;
     function push(this: iEngineNode, eventContext: iEventContext): void {
         const instance = this.throwOnNullInput(instInp, eventContext, 'null_instance', false) ?? eventContext.instance;
         const strength = this.getInput(strengthInp, eventContext);
-        const force = Vec2.fromArray(<WidgetDirection['widget']['data']>this.widgetData).scale(strength);
+        const force = Vec2.fromArray(<WidgetDirection['data']>this.widgetData).scale(strength);
 
         if (instance != Node_Enums.THROWN){
             instance.applyForce(force);
@@ -299,12 +298,10 @@ export default catMovement;
     const pushDirection = {
         id: 'push_direction',
         category,
-        widget: {
+        widget: ()=>({
             type: WIDGET_TYPE.DIRECTION,
-            options: {
-                startDir: [1, 0],
-            },
-        },
+            data: [1, 0],
+        }),
         inTriggers: [
             {id: '_i', execute: push},
         ],

@@ -2,7 +2,7 @@
 import Checkbox from '@/components/common/Checkbox.vue';
 import ColorPicker from '@/components/common/ColorPicker.vue';
 
-import { ref, onMounted, watch } from 'vue';
+import { ref, onMounted, watch, computed } from 'vue';
 import { useGameDataStore } from '@/stores/GameData';
 import { useI18nStore } from '@/stores/I18n';
 import type Core from '@/core';
@@ -22,6 +22,7 @@ const emit = defineEmits<{
 
 const changeingBG = ref<boolean>(false);
 const bgColorBtn = ref<HTMLElement>();
+const isStartingRoom = computed(()=>gameDataStore.getStartRoom == props.room.id);
 
 watch(()=>props.room.bgColor, (newColor: Core.Draw.Color)=>{
     setColorBtn(newColor);
@@ -84,7 +85,7 @@ function closeRoomBGColorEditor(): void {
         </div>
         <div class="control">
             <label for="roomSetStart">{{ t('room_editor.set_start_room') }}:</label>
-            <input id="roomSetStart" type="button" value="Set" v-tooltip="t('room_editor.tt_room_starting_room')"
+            <input id="roomSetStart" type="button" :value="isStartingRoom ? '✔' : t('room_editor.set')" v-tooltip="t('room_editor.tt_room_starting_room')"
                 @click="gameDataStore.setStartRoomId(room.id)" />
         </div>
     </div>

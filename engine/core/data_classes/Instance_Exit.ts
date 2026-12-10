@@ -1,5 +1,5 @@
 import { Vec2 } from 'linearz';
-import { iCollisionEvent, Instance_Base, InstanceBaseSave } from './Instance_Base';
+import { iCollisionEvent, Instance_Base, InstanceBaseSave, IDMapGroup } from './Instance_Base';
 import { INSTANCE_TYPE, TRANSITION_TYPE } from '@engine/core/Enums';
 import { Instance_Object } from './Instance_Object';
 import { OBJECT_EXIT_TYPES } from './Game_Object';
@@ -11,8 +11,8 @@ import { AssetMap } from '@engine/core/interfaces';
 
 export type ExitSave = [
     ...InstanceBaseSave,
-    detectBackTrack: 1 | 0,
-    isEnd: 1 | 0,
+    detectBackTrack: 0 | 1,
+    isEnd: 0 | 1,
     destRoomId: number | '',
     destRoomExit: number | '',
     transitionType: string,
@@ -20,8 +20,8 @@ export type ExitSave = [
 ];
 
 export class Instance_Exit extends Instance_Base {
-    static EXIT_ICON_ID = 'EXIT_ICON';
-    static ENDING_ICON_ID = 'ENDING_ICON';
+    static EXIT_ICON_ID = Symbol('EXIT_ICON');
+    static ENDING_ICON_ID = Symbol('ENDING_ICON');
     static EXIT_ICON = [new ImageData(1, 1)];
     static ENDING_ICON = [new ImageData(1, 1)];
     static engine: Engine | null;
@@ -43,13 +43,13 @@ export class Instance_Exit extends Instance_Base {
 
     isEnding: boolean = false;
     detectBacktracking: boolean = true;
-    destinationRoom: number | null = null;
-    destinationExit: number | null = null;
+    destinationRoom: symbol | null = null;
+    destinationExit: symbol | null = null;
     transition: TRANSITION_TYPE = TRANSITION_TYPE.NONE;
     endingDialog: string = '';
 
     get TYPE(){return INSTANCE_TYPE.EXIT}
-    get sourceId(){return -1}
+    get sourceId(){return Symbol()}
 
     get frameDataId(){return this.isEnding ? Instance_Exit.ENDING_ICON_ID : Instance_Exit.EXIT_ICON_ID}
     get frameData(){return this.isEnding ? Instance_Exit.ENDING_ICON : Instance_Exit.EXIT_ICON}
@@ -142,13 +142,13 @@ export class Instance_Exit extends Instance_Base {
         return clone;
     }
 
-    override toSaveData(): ExitSave {
+    override toSaveData(idMaps: IDMapGroup<symbol, number>): ExitSave {
         return [
-            ...this.getBaseSaveData(),
-            (+this.detectBacktracking) as (0 | 1),
-            (+this.isEnding) as 0 | 1,
-            this.destinationRoom === null ? '' : this.destinationRoom,
-            this.destinationExit === null ? '' : this.destinationExit,
+            ...this.getBaseSaveData(idMaps),
+            <0 | 1>(+this.detectBacktracking),
+            <0 | 1>(+this.isEnding),
+            this.destinationRoom === null ? '' : idMaps.assetIDs.getVal(this.destinationRoom),
+            this.destinationExit === null ? '' : idMaps.instanceIDs.getVal(this.destinationExit),
             this.transition,
             this.endingDialog,
         ];
@@ -169,17 +169,18 @@ export class Instance_Exit extends Instance_Base {
         return false;
     }
 
-    static fromSaveData(data: ExitSave): Instance_Exit {
-        return new Instance_Exit(data[0], u32ToVec2(data[3]))._loadSaveData(data);
+    static fromSaveData(data: ExitSave, idMaps: IDMapGroup<number, symbol>): Instance_Exit {
+        const id = idMaps.instanceIDs.getVal(data[0]);
+        return new Instance_Exit(id, u32ToVec2(data[3]))._loadSaveData(data, idMaps);
     }
 
-    private _loadSaveData(data: ExitSave): Instance_Exit {
-        this.loadBaseSaveData(data);
+    private _loadSaveData(data: ExitSave, idMaps: IDMapGroup<number, symbol>): Instance_Exit {
+        this.loadBaseSaveData(data, idMaps);
 
         this.detectBacktracking = !!data[10];
         this.isEnding = !!data[11];
-        this.destinationRoom = data[12] === '' ? null : data[12];
-        this.destinationExit = data[13] === '' ? null : data[13];
+        this.destinationRoom = data[12] === '' ? null : idMaps.assetIDs.getVal(data[12]);
+        this.destinationExit = data[13] === '' ? null : idMaps.instanceIDs.getVal(data[13]);
         this.transition = data[14] as TRANSITION_TYPE;
         this.endingDialog = data[15];
 

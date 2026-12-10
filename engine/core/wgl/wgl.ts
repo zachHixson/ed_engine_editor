@@ -144,14 +144,12 @@ export function createPlaneGeo(){
 
 export class Uniform<T extends Uniform_Types> {
     private _gl: WebGL2RenderingContext;
-    private _program: WebGLProgram;
     private _name: string;
     private _type: T;
     private _loc: WebGLUniformLocation;
 
     constructor(gl: WebGL2RenderingContext, program: WebGLProgram, name: string, type: T){
         this._gl = gl;
-        this._program = program;
         this._name = name;
         this._type = type;
         this._loc = this._gl.getUniformLocation(program, this._name)!;
@@ -168,25 +166,25 @@ export class Uniform<T extends Uniform_Types> {
         switch(this._type){
             case Uniform_Types.BOOL:
             case Uniform_Types.INT:
-                this._gl.uniform1i(this._loc, (args as [number])[0]);
+                this._gl.uniform1i(this._loc, (<[number]>args)[0]);
                 break;
             case Uniform_Types.FLOAT:
-                this._gl.uniform1f(this._loc, (args as [number])[0]);
+                this._gl.uniform1f(this._loc, (<[number]>args)[0]);
                 break;
             case Uniform_Types.VEC2:
-                const v2 = (args as [number, number]);
+                const v2 = args as [number, number];
                 this._gl.uniform2f(this._loc, v2[0], v2[1]);
                 break;
             case Uniform_Types.VEC3:
-                const v3 = (args as [number, number, number]);
+                const v3 = args as [number, number, number];
                 this._gl.uniform3f(this._loc, v3[0], v3[1], v3[2]);
                 break;
             case Uniform_Types.VEC4:
-                const v4 = (args as [number, number, number, number]);
+                const v4 = args as [number, number, number, number];
                 this._gl.uniform4f(this._loc, v4[0], v4[1], v4[2], v4[3]);
                 break;
             case Uniform_Types.MAT3:
-                const m3 = (args as [boolean, Float32List]);
+                const m3 = args as [boolean, Float32List];
                 this._gl.uniformMatrix3fv(this._loc, m3[0], m3[1]);
                 break;
         }

@@ -33,7 +33,7 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{
-    assetChanged: [number],
+    assetChanged: [symbol],
 }>();
 
 const frameStartRef = ref<HTMLInputElement>();
@@ -84,8 +84,8 @@ const startFrame = computed({
     }
 });
 
-function setObjectSprite(id: number) : void {
-    if (id >= 0){
+function setObjectSprite(id: symbol | null) : void {
+    if (id){
         const allSprites = gameDataStore.getAllSprites;
         const selectedSprite = allSprites.find(s => s.id == id);
         selectedObject.value.sprite = selectedSprite!;
@@ -127,8 +127,8 @@ function groupChanged({add, groupName, newName, remove}: iGroupChangedProps): vo
     }
 }
 
-function logicScriptChanged(id: number | string): void {
-    let scriptId: number;
+function logicScriptChanged(id: symbol | string): void {
+    let scriptId: symbol;
 
     if (id == 'new'){
         let newScript;
@@ -138,15 +138,14 @@ function logicScriptChanged(id: number | string): void {
         scriptId = newScript.id;
     }
     else{
-        const numid = id as number;
-        scriptId = numid;
+        scriptId = id as symbol;
     }
 
-    selectedObject.value.logicScriptId = scriptId;
+    selectedObject.value.logicScriptID = scriptId;
 }
 
 function gotoLogicScript(){
-    const selectedScriptId = selectedObject.value.logicScriptId;
+    const selectedScriptId = selectedObject.value.logicScriptID;
 
     if (selectedScriptId == null) return;
 
@@ -166,7 +165,7 @@ function gotoLogicScript(){
                             :value="selectedObject.sprite ? selectedObject.sprite.id : null"
                             :thumbnail="true"
                             :search="true"
-                            @change="setObjectSprite($event as number)"
+                            @change="setObjectSprite($event as symbol)"
                             v-tooltip="t('object_editor.tt_sprite')"></SearchDropdown>
                     </div>
                     <div v-if="selectedObject.sprite" class="control">
@@ -235,7 +234,7 @@ function gotoLogicScript(){
             <div class="options">
                 <div class="control">
                     <label for="logic_script_select">{{ t('object_editor.logic_script') }}:</label>
-                    <SearchDropdown id="logic_script_select" :items="logicChoices" :value="selectedObject.logicScriptId ?? null" @change="logicScriptChanged($event as number | string)"></SearchDropdown>
+                    <SearchDropdown id="logic_script_select" :items="logicChoices" :value="selectedObject.logicScriptID ?? null" @change="logicScriptChanged($event as symbol | string)"></SearchDropdown>
                     <button style="width: 25px; height: 25px;" @click="gotoLogicScript" v-tooltip="t('object_editor.tt_goto_logic')">
                         <Svg :src="goTo" style="width: 100%; height: 100%;"></Svg>
                     </button>

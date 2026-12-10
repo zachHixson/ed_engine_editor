@@ -9,9 +9,9 @@ export default class Node implements Core.iEditorNode {
     private _editorAPI: Core.iEditorAPI;
     private _nodeData: unknown = null as unknown;
 
-    nodeId: number;
+    nodeId: symbol;
     isEvent: boolean;
-    widget?: Core.iNodeTemplate['widget'];
+    widget?: Core.Widget;
     widgetData?: unknown;
     inTriggers: Core.iEditorNode['inTriggers'] = new Map();
     outTriggers: Core.iEditorNode['outTriggers'] = new Map();
@@ -36,13 +36,13 @@ export default class Node implements Core.iEditorNode {
     onUpdateConnections = new Core.Event_Emitter<()=>void>(this);
     onRecalcWidth = new Core.Event_Emitter<()=>void>(this);
 
-    constructor(templateId: string, id: number, pos: Readonly<Vec2>, parentScript: Logic, graphId: number, editorAPI: Core.iEditorAPI){
+    constructor(templateId: string, id: symbol, pos: Readonly<Vec2>, parentScript: Logic, graphId: number, editorAPI: Core.iEditorAPI){
         const template = Core.NodeMap.get(templateId)!;
 
         this._template = template;
         this.nodeId = id;
         this.isEvent = template.isEvent ?? false;
-        this.widget = template.widget ? JSON.parse(JSON.stringify(template.widget)) : undefined;
+        this.widget = template.widget ? template.widget() : undefined;
         this.parentScript = parentScript;
         this.graphId = graphId;
         this._editorAPI = editorAPI;
@@ -178,13 +178,21 @@ export default class Node implements Core.iEditorNode {
         this.domRef = null;
     }
 
-    toSaveData(): Core.NodeSave {
+    private _widgetDataToSave(widget: Core.Widget, idMaps: Core.NodeIDMaps<symbol, number>): unknown {
+        if (widget.toSaveData) {
+            return widget.toSaveData(this.widgetData, idMaps);
+        }
+
+        return JSON.parse(JSON.stringify(this.widgetData ?? {}));
+    }
+
+    toSaveData(idMaps: Core.NodeIDMaps<symbol, number>): Core.NodeSave {
         this.beforeSave();
 
-        const widgetData = this.widget ? JSON.parse(JSON.stringify(this.widgetData ?? {})) : {}
+        const widgetData = this.widget ? this._widgetDataToSave(this.widget, idMaps) : {}
         const outObj: Core.NodeSave = [
             this.templateId,
-            this.nodeId,
+            idMaps.nodeIDs.getVal(this.nodeId),
             this.graphId,
             this.pos.clone().multiplyScalar(100).divideScalar(100).floor().toArray(),
             [],
@@ -207,25 +215,35 @@ export default class Node implements Core.iEditorNode {
         return outObj;
     }
 
-    static fromSaveData(data: Core.NodeSave, parentScript: Logic, nodeAPI: Core.iEditorAPI): Node {
+    static fromSaveData(data: Core.NodeSave, idMaps: Core.NodeIDMaps<number, symbol>, parentScript: Logic, nodeAPI: Core.iEditorAPI): Node {
         const node = new Node(
             data[0],
-            data[1],
+            idMaps.nodeIDs.getVal(data[1]),
             Vec2.fromArray(data[3]),
             parentScript,
             data[2],
             nodeAPI
         );
-        return node._loadSaveData(data);
+        return node._loadSaveData(data, idMaps);
     }
 
-    private _loadSaveData(data: Core.NodeSave): Node {
+    private _widgetDataFromSave(widgetData: unknown, idMaps: Core.NodeIDMaps<number, symbol>): unknown {
+        type FromSaveData = NonNullable<Extract<Core.Widget, {fromSaveData?: unknown}>['fromSaveData']>;
+
+        if (this.widget && ("fromSaveData" in this.widget)) {
+            return (<FromSaveData>this.widget.fromSaveData)(widgetData, idMaps);
+        }
+
+        return widgetData ?? {};
+    }
+
+    private _loadSaveData(data: Core.NodeSave, idMaps: Core.NodeIDMaps<number, symbol>): Node {
         this.beforeLoad(data);
 
         const widgetData = data[5];
 
         if (widgetData){
-            this.widgetData = widgetData;
+            this.widgetData = this._widgetDataFromSave(widgetData, idMaps);
         }
 
         data[4].forEach(input => {

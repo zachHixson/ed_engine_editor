@@ -1,5 +1,5 @@
 <script lang="ts">
-export function checkNameCollisions(id: number, name: string, list: Core.Linked_List<Core.Instance_Base>, suffix: string): string {
+export function checkNameCollisions(id: symbol, name: string, list: Core.Linked_List<Core.Instance_Base>, suffix: string): string {
     let nameExists;
 
     do{
@@ -66,7 +66,7 @@ const props = defineProps<{
 const emit = defineEmits<{
     instPropSet: [Partial<Core.Instance_Base>],
     instGroupChanged: [iGroupChangedProps],
-    instDeleted: [{id?: number, commit: boolean}],
+    instDeleted: [{id?: symbol, commit: boolean}],
     camPropSet: [Partial<Core.Camera>],
     exitPropSet: [Partial<Core.Instance_Exit>],
     roomPropSet: [Partial<Core.Room>],

@@ -54,7 +54,7 @@ export default class Renderer{
         this._instanceRenderer.removeInstance(instance);
     }
 
-    hasInstance = (instanceId: number): boolean => {
+    hasInstance = (instanceId: symbol): boolean => {
         return this._instanceRenderer.hasInstance(instanceId);
     }
 

@@ -2,6 +2,7 @@ import { Vec2 } from 'linearz';
 import { Sprite } from './Sprite';
 import { Room } from './Room';
 import { Instance_Base } from './Instance_Base';
+import { Cached_Generator } from '@engine/core/Cached_Generator';
 
 enum MOVE_TYPES {
     LOCKED = 'L',
@@ -51,7 +52,7 @@ export class Camera{
     moveType: MOVE_TYPES = MOVE_TYPES.LOCKED;
     scrollDir: SCROLL_DIRS = SCROLL_DIRS.RIGHT;
     scrollSpeed: number = 10;
-    followObjId: number | null = null;
+    followObjId: symbol | null = null;
     followType: FOLLOW_TYPES = FOLLOW_TYPES.SMART;
     tiledOrigin: Vec2 | null = null;
 
@@ -65,7 +66,7 @@ export class Camera{
         return clone;
     }
 
-    toSaveData(): CameraSave {
+    toSaveData(instanceIDs: Cached_Generator<symbol, number>): CameraSave {
         return [
             this._size,
             this.pos.toArray(),
@@ -73,16 +74,16 @@ export class Camera{
             this.moveType,
             this.scrollDir,
             this.scrollSpeed,
-            this.followObjId ?? '',
+            this.followObjId ? instanceIDs.getVal(this.followObjId) : '',
             this.followType,
         ];
     }
 
-    static fromSaveData(data: CameraSave): Camera {
-        return new Camera()._loadSaveData(data);
+    static fromSaveData(data: CameraSave, instanceIDs: Cached_Generator<number, symbol>): Camera {
+        return new Camera()._loadSaveData(data, instanceIDs);
     }
 
-    private _loadSaveData(data: CameraSave): Camera {
+    private _loadSaveData(data: CameraSave, instanceIDs: Cached_Generator<number, symbol>): Camera {
         const followObjId = data[6];
 
         this._size = data[0];
@@ -91,7 +92,7 @@ export class Camera{
         this.moveType = data[3] as MOVE_TYPES;
         this.scrollDir = data[4] as SCROLL_DIRS;
         this.scrollSpeed = data[5];
-        this.followObjId = followObjId != '' ? followObjId : null;
+        this.followObjId = followObjId != '' ? instanceIDs.getVal(followObjId) : null;
         this.followType = data[7] as FOLLOW_TYPES;
 
         return this;

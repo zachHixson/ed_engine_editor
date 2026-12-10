@@ -40,18 +40,23 @@ export const useMainStore = defineStore('main', {
     getters: {
         getProjectName: (state): string => state.projectName,
         getSaveData: (state) => (): string => {
+            const assetIDs = new Core.Cached_Generator<symbol, number>((()=>{
+                let next = 0;
+                return ()=>next++;
+            })());
             const assetBrowserStore = useAssetBrowserStore();
             const gameDataStore = useGameDataStore();
+            const selectedRoomID = assetBrowserStore.selectedRoom?.id;
+            const startRoom = gameDataStore.getStartRoom;
             const saveObj = {
                 projectName: state.projectName,
                 editor_version: EDITOR_VERSION,
-                newestID: Core.ID_Generator.getCurrentID(),
-                selectedRoomId: assetBrowserStore.selectedRoom?.id ?? null,
-                startRoom: gameDataStore.getStartRoom,
-                sprites: gameDataStore.getSpriteSaveData(),
-                objects: gameDataStore.getObjectSaveData(),
-                rooms: gameDataStore.getRoomSaveData(),
-                logic: gameDataStore.getLogicSaveData(),
+                selectedRoomId: selectedRoomID ? assetIDs.getVal(selectedRoomID) : null,
+                startRoom: startRoom ? assetIDs.getVal(gameDataStore.getStartRoom) : null,
+                sprites: gameDataStore.getSpriteSaveData(assetIDs),
+                objects: gameDataStore.getObjectSaveData(assetIDs),
+                rooms: gameDataStore.getRoomSaveData(assetIDs),
+                logic: gameDataStore.getLogicSaveData(assetIDs),
             } satisfies Core.tSerializedGameData;
 
             return JSON.stringify(saveObj);
@@ -76,7 +81,6 @@ export const useMainStore = defineStore('main', {
             gameDataStore.setObjectList([]);
             gameDataStore.setRoomList([]);
             gameDataStore.setLogicList([]);
-            Core.ID_Generator.reset();
             gameDataStore.addAsset(Core.CATEGORY_ID.ROOM);
             assetBrowserStore.deselectAllAssets();
             assetBrowserStore.selectRoom(gameDataStore.getAllRooms[0]);
@@ -84,6 +88,7 @@ export const useMainStore = defineStore('main', {
         loadSaveData(projString: string){
             const assetBrowserStore = useAssetBrowserStore();
             const gameDataStore = useGameDataStore();
+            const assetIDs = new Core.Cached_Generator<number, symbol>(()=>Symbol());
             let loadObj: Core.tSerializedGameData;
 
             try {
@@ -96,11 +101,11 @@ export const useMainStore = defineStore('main', {
             updateProject(loadObj);
 
             this.projectName = loadObj.projectName;
-            Core.ID_Generator.setID(loadObj.newestID);
-            gameDataStore.loadSaveData(loadObj, this.nodeAPI as Node_API);
+            gameDataStore.loadSaveData(loadObj, assetIDs, this.nodeAPI as Node_API);
 
-            if (loadObj.selectedRoomId != undefined){
-                const room = gameDataStore.getAllRooms.find(r => r.id == loadObj.selectedRoomId)
+            if (loadObj.selectedRoomId != null){
+                const selectedRoomID = assetIDs.getVal(loadObj.selectedRoomId);
+                const room = gameDataStore.getAllRooms.find(r => r.id == selectedRoomID);
                 assetBrowserStore.selectRoom(room!)
             }
 

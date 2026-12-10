@@ -142,6 +142,13 @@ export default function useNode(
 
     function copySelectedToClipboard(): void {
         const nodesToCopy = selectedNodes.value.filter(node => !node.doNotCopy);
+        const getNumGen = ()=>{
+            let next = 0;
+            return ()=>next++;
+        };
+        const assetIDs = new Core.Cached_Generator<symbol, number>(getNumGen());
+        const nodeIDs = new Core.Cached_Generator<symbol, number>(getNumGen());
+        const connectionIDs = new Core.Cached_Generator<symbol, number>(getNumGen());
 
         if (nodesToCopy.length < selectedNodes.value.length){
             logicEditorStore.addError({
@@ -154,7 +161,8 @@ export default function useNode(
         }
         if (nodesToCopy.length <= 0) return;
 
-        const nodeMap = new Map<number, Core.iEditorNode>();
+        const nodeMap = new Map<symbol, Core.iEditorNode>();
+        const nodeIDMaps: Core.NodeIDMaps<symbol, number> = { nodeIDs, assetIDs };
         const connectionList= nodesToCopy[0].parentScript.connections;
         const nodeData: Core.NodeSave[] = [];
         const connectionData: Core.ConnectionSave[] = [];
@@ -169,7 +177,7 @@ export default function useNode(
 
         //add all selected nodes to map
         nodesToCopy.forEach(node => {
-            const data = node.toSaveData();
+            const data = node.toSaveData(nodeIDMaps);
             const pos = data[3]
 
             pos[0] -= boundsCenter.x;
@@ -185,10 +193,14 @@ export default function useNode(
 
             if (!isContained) return;
 
-            connectionData.push(connection.toSaveData());
+            connectionData.push(connection.toSaveData(connectionIDs, nodeIDs));
         });
 
-        logicEditorStore.setClipboard(nodeData, connectionData);
+        const numIDMap = new Map<number, symbol>();
+        assetIDs.forEach((val, key) => numIDMap.set(val, key));
+        const invAssetIDMap = new Core.Cached_Generator<number, symbol>(key => numIDMap.get(key)!);
+
+        logicEditorStore.setClipboard(nodeData, connectionData, invAssetIDMap);
     }
 
     function actionAddNode(data: ActionCallbackData, makeCommit = true): void {
@@ -206,22 +218,24 @@ export default function useNode(
     }
 
     function actionPasteNodes(_:{}, makeCommit = true): void {
-        const {nodeData, connectionData} = logicEditorStore.getClipboard;
+        const {nodeData, connectionData, assetIDs} = logicEditorStore.getClipboard;
         const posOffset = getNewNodePos();
-        const idMap = new Map<number, number>();
-        const nodeMap = new Map<number, Node_Obj>();
+        const nodeMap = new Map<symbol, Node_Obj>();
         const connectionList: Node_Connection[] = [];
         const nodeAPI = mainStore.getNodeAPI;
+        const newSymbol = ()=>Symbol();
+        const nodeIDMaps: Core.NodeIDMaps<number, symbol> = {
+            assetIDs,
+            nodeIDs: new Core.Cached_Generator<number, symbol>(newSymbol)
+        };
+        const connectionIDs = new Core.Cached_Generator<number, symbol>(newSymbol);
 
         if (nodeData.length <= 0) return;
 
         deselectAllNodes();
 
         nodeData.forEach(data => {
-            const node = Node_Obj.fromSaveData(data, props.selectedAsset, nodeAPI);
-            const newId = props.selectedAsset.nextNodeId;
-            idMap.set(node.nodeId, newId);
-            node.nodeId = newId;
+            const node = Node_Obj.fromSaveData(data, nodeIDMaps, props.selectedAsset, nodeAPI);
             node.graphId = props.selectedAsset.selectedGraphId;
             node.pos.add(posOffset);
             nodeMap.set(node.nodeId, node);
@@ -230,12 +244,7 @@ export default function useNode(
         });
 
         connectionData.forEach(data => {
-            const modifiedData = data;
-            modifiedData[4] = idMap.get(modifiedData[4])!;
-            modifiedData[5] = idMap.get(modifiedData[5])!;
-
-            const connection = Node_Connection.fromSaveData(modifiedData, nodeMap);
-            connection.id = 0;
+            const connection = Node_Connection.fromSaveData(data, connectionIDs, nodeIDMaps.nodeIDs, nodeMap);
             connection.graphId = props.selectedAsset.selectedGraphId;
             props.selectedAsset.addConnection(connection);
             connectionList.push(connection);

@@ -8,13 +8,13 @@ const { t } = useI18nStore();
 const props = defineProps<{
     widget: unknown,
     widgetData: unknown,
-    setWidgetData: (data: WidgetKey['widget']['data'], commit?: boolean)=>void,
+    setWidgetData: (data: WidgetKey['data'], commit?: boolean)=>void,
 }>();
 
 const active = ref(false);
 
 const keyDisplay = computed(()=>{
-    const data = props.widgetData as WidgetKey['widget']['data'];
+    const data = props.widgetData as WidgetKey['data'];
 
     if (data.code == 'Space'){
         return data.code;
@@ -70,9 +70,9 @@ function deactivateSpace(event: KeyboardEvent): void {
             @mousedown="$event.stopPropagation()"
             @keyup.space="deactivateSpace"
             v-click-outside="deactivate">
-                <div v-show="!(<WidgetKey['widget']['data']>widgetData).key && !active">{{ t('node.no_key_set') }}</div>
+                <div v-show="!(<WidgetKey['data']>widgetData).key && !active">{{ t('node.no_key_set') }}</div>
                 <div v-show="active">{{ t('node.press_any_key') }}</div>
-                <div v-show="(<WidgetKey['widget']['data']>widgetData).key && !active">{{keyDisplay}}</div>
+                <div v-show="(<WidgetKey['data']>widgetData).key && !active">{{keyDisplay}}</div>
         </button>
     </div>
 </template>

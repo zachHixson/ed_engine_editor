@@ -167,12 +167,13 @@ export default catFlow;
             inp1,
             inp2,
         ],
-        widget: {
+        widget: ()=>({
             type: WIDGET_TYPE.ENUM,
             options: {
                 stringItems: [OT.EQ, OT.GT, OT.LT, OT.GTE, OT.LTE],
             },
-        },
+            data: null,
+        }),
         outputs: [
             {id: 'result', type: SOCKET_TYPE.BOOL, execute: compare},
         ],
@@ -181,6 +182,11 @@ export default catFlow;
 }
 
 {// Compare Instances
+    const enum OP {
+        INST = 'compare_instance',
+        TYPE = 'compare_type',
+    };
+
     const inp1 = {id: '_i1', type: SOCKET_TYPE.ASSET, default: null} as const satisfies iInput;
     const inp2 = {id: '_i2', type: SOCKET_TYPE.ASSET, default: null} as const satisfies iInput;
 
@@ -212,7 +218,7 @@ export default catFlow;
             const connection = this.editorAPI.getInputConnection(this, input.id);
             const connectedSocket = connection ? this.editorAPI.getConnectedInputSocket(this, input.id, connection) : null;
             typeChanged ||= type != input.type;
-            input.type = type == 'compare_type' ? SOCKET_TYPE.ASSET : SOCKET_TYPE.INSTANCE;
+            input.type = type == OP.TYPE ? SOCKET_TYPE.ASSET : SOCKET_TYPE.INSTANCE;
             typeChanged && this.onForceSocketUpdate.emit(input.id);
 
             if (connection && connectedSocket && !canConvertSocket(connectedSocket.type, input.type)){
@@ -226,12 +232,13 @@ export default catFlow;
     const compareInstance = {
         id: 'compare_instances',
         category,
-        widget: {
+        widget: ()=>({
             type: WIDGET_TYPE.ENUM,
             options: {
-                stringItems: ['compare_instance', 'compare_type'],
+                stringItems: [OP.INST, OP.TYPE],
             },
-        },
+            data: OP.INST,
+        }),
         onBeforeMount(this: iEditorNode){
             editor_setSocketType.call(this);
         },
@@ -250,6 +257,12 @@ export default catFlow;
 }
 
 {// Logic
+    const enum OP {
+        AND = 'and',
+        OR = 'or',
+        XOR = 'xor',
+    };
+
     const inp1 = {id: '_inp1', type: SOCKET_TYPE.BOOL, default: false} as const satisfies iInput;
     const inp2 = {id: '_inp2', type: SOCKET_TYPE.BOOL, default: false} as const satisfies iInput;
 
@@ -259,9 +272,9 @@ export default catFlow;
         const i2 = this.getInput(inp2, eventContext);
 
         switch(logicFunc){
-            case 'and': return i1 && i2;
-            case 'or': return i1 || i2;
-            case 'xor': return !!(+i1 ^ +i2);
+            case OP.AND: return i1 && i2;
+            case OP.OR: return i1 || i2;
+            case OP.XOR: return !!(+i1 ^ +i2);
             default: return false;
         }
     };
@@ -269,12 +282,13 @@ export default catFlow;
     const logic = {
         id: 'logic',
         category,
-        widget: {
+        widget: ()=>({
             type: WIDGET_TYPE.ENUM,
             options: {
-                stringItems: ['and', 'or', 'xor']
+                stringItems: [OP.AND, OP.OR, OP.XOR],
             },
-        },
+            data: OP.AND,
+        }),
         inputs: [
             inp1,
             inp2,
@@ -631,9 +645,10 @@ export default catFlow;
     const node = {
         id: 'note',
         category,
-        widget: {
+        widget: ()=>({
             type: WIDGET_TYPE.TEXT_AREA,
-        },
+            data: '',
+        }),
         onMount(this: iEditorNode){
             const el = this.domRef!;
             el.style.background = '#0088ff10';
@@ -644,13 +659,13 @@ export default catFlow;
 
 {// Key Input
     function getKey(this: iEngineNode): string {
-        const data = this.getWidgetData() as WidgetKey['widget']['data'];
+        const data = this.getWidgetData() as WidgetKey['data'];
         return data.code ?? '';
     }
 
     function isDown(this: iEngineNode): boolean {
         const keymap = this.engine.keyMap;
-        const data = this.getWidgetData() as WidgetKey['widget']['data'];
+        const data = this.getWidgetData() as WidgetKey['data'];
         const input = data.code;
 
         if (!input) {
@@ -666,9 +681,13 @@ export default catFlow;
     const keyInput = {
         id: 'key_input',
         category,
-        widget: {
+        widget: ()=>({
             type: WIDGET_TYPE.KEY,
-        },
+            data: {
+                code: null,
+                key: null,
+            },
+        }),
         outputs: [
             {id: 'key', type: SOCKET_TYPE.STRING, execute: getKey},
             {id: 'is_down', type: SOCKET_TYPE.BOOL, execute: isDown},
@@ -719,12 +738,13 @@ export default catFlow;
     const math = {
         id: 'math',
         category,
-        widget: {
+        widget: ()=>({
             type: WIDGET_TYPE.ENUM,
             options: {
                 stringItems: [OP.ADD_SYM, OP.SUB_SYM, OP.MUL_SYM, OP.DIV_SYM, OP.POW_SYM],
             },
-        },
+            data: OP.ADD_SYM,
+        }),
         inputs: [
             inp1,
             inp2,
@@ -748,7 +768,7 @@ export default catFlow;
     const fullscreenInp = {id: 'fullscreen', type: SOCKET_TYPE.BOOL, default: false} as const satisfies iInput;
 
     function startDialog(this: iEngineNode, eventContext: iEventContext): void {
-        const widgetData = this.getWidgetData() as WidgetTextArea['widget']['data'];
+        const widgetData = this.getWidgetData() as WidgetTextArea['data'];
         const textArea = Object.keys(widgetData).length > 0 ? widgetData : "";
         const textBox = this.getInput(textInp, eventContext);
         const interactKey = this.getOptionalInput(intrInp, eventContext) ?? 'Space';
@@ -772,9 +792,10 @@ export default catFlow;
     const dialogBox = {
         id: 'dialog_box',
         category,
-        widget: {
+        widget: ()=>({
             type: WIDGET_TYPE.TEXT_AREA,
-        },
+            data: '',
+        }),
         inTriggers: [
             {id: '_i', execute: startDialog},
         ],
@@ -826,7 +847,7 @@ export default catFlow;
 }
 
 {// Timer
-    type NodeData = Map<number, {
+    type NodeData = Map<symbol, {
         duration: number,
         step: number,
         progress: number,

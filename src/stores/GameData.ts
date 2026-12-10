@@ -4,7 +4,7 @@ import Logic from '@/components/editor_logic/node_components/Logic';
 import Core from '@/core';
 
 interface iState {
-    startRoomId: number | null,
+    startRoomId: symbol | null,
     sprites: Core.Sprite[],
     objects: Core.Game_Object[],
     logic: Logic[],
@@ -21,19 +21,19 @@ export const useGameDataStore = defineStore('GameData', {
     }),
 
     getters: {
-        getStartRoom: (state): number | null => state.startRoomId,
+        getStartRoom: (state): symbol | null => state.startRoomId,
         getAllSprites: (state): Core.Sprite[] => state.sprites as Core.Sprite[],
         getAllObjects: (state): Core.Game_Object[] => state.objects as Core.Game_Object[],
         getAllLogic: (state): Logic[] => state.logic as Logic[],
         getAllRooms: (state): Core.Room[] => state.rooms as Core.Room[],
-        getSpriteSaveData: (state) => (): Core.SpriteSave[] => state.sprites.map(s => s.toSaveData()),
-        getObjectSaveData: (state) => (): Core.GameObjectSave[] => state.objects.map(o => o.toSaveData()),
-        getRoomSaveData: (state) => (): Core.RoomSave[] => state.rooms.map(r => r.toSaveData()),
-        getLogicSaveData: (state) => (): Core.LogicSave[] => state.logic.map(r => r.toSaveData()),
+        getSpriteSaveData: (state) => (assetIDs: Core.Cached_Generator<symbol, number>): Core.SpriteSave[] => state.sprites.map(s => s.toSaveData(assetIDs)),
+        getObjectSaveData: (state) => (assetIDs: Core.Cached_Generator<symbol, number>): Core.GameObjectSave[] => state.objects.map(o => o.toSaveData(assetIDs)),
+        getRoomSaveData: (state) => (assetIDs: Core.Cached_Generator<symbol, number>): Core.RoomSave[] => state.rooms.map(r => r.toSaveData(assetIDs)),
+        getLogicSaveData: (state) => (assetIDs: Core.Cached_Generator<symbol, number>): Core.LogicSave[] => state.logic.map(l => l.toSaveData(assetIDs)),
     },
 
     actions: {
-        setStartRoomId(newStartRoomId: number){
+        setStartRoomId(newStartRoomId: symbol){
             this.startRoomId = newStartRoomId;
         },
         setSpriteList(sprites: Core.Sprite[]){
@@ -83,7 +83,7 @@ export const useGameDataStore = defineStore('GameData', {
                     break;
             }
         },
-        deleteAsset(category: Core.CATEGORY_ID, id: number){
+        deleteAsset(category: Core.CATEGORY_ID, id: symbol){
             let curList: Core.Asset_Base[];
             let hasFound = false;
 
@@ -111,31 +111,35 @@ export const useGameDataStore = defineStore('GameData', {
                 }
             }
         },
-        loadSaveData(loadObj: Core.tSerializedGameData, nodeAPI: Core.iEditorAPI){
-            const spriteMap = new Map<number, Core.Sprite>();
-            const objectMap = new Map<number, Core.Game_Object>();
+        loadSaveData(loadObj: Core.tSerializedGameData, assetIDs: Core.Cached_Generator<number, symbol>, nodeAPI: Core.iEditorAPI){
+            const spriteMap = new Map<symbol, Core.Sprite>();
+            const objectMap = new Map<symbol, Core.Game_Object>();
+            const logicMap = new Map<symbol, Core.iEditorLogic>();
             const assetMap: Core.AssetMap = {
                 sprite: spriteMap,
                 object: objectMap,
+                editorLogic: logicMap,
             };
             const self = this as unknown as iState;
 
-            self.startRoomId = loadObj.startRoom;
-
-            self.sprites = loadObj.sprites.map(s => Core.Sprite.fromSaveData(s));
+            self.sprites = loadObj.sprites.map(s => Core.Sprite.fromSaveData(s, assetIDs));
             self.sprites.forEach(sprite => spriteMap.set(sprite.id, sprite));
 
-            self.objects = loadObj.objects.map(o => Core.Game_Object.fromSaveData(o, spriteMap));
-            self.objects.forEach(object => objectMap.set(object.id, object));
+            self.objects = loadObj.objects.map(o => {
+                const obj = Core.Game_Object.fromSaveData(o, assetIDs, spriteMap);
+                objectMap.set(obj.id, obj);
+                return obj;
+            });
 
-            self.rooms = loadObj.rooms.map(r => Core.Room.fromSaveData(r, assetMap));
-            self.logic = loadObj.logic.map(l => Logic.fromSaveData(l, nodeAPI));
+            self.rooms = loadObj.rooms.map(r => Core.Room.fromSaveData(r, assetIDs, assetMap));
+            self.logic = loadObj.logic.map(l => Logic.fromSaveData(l, assetIDs, nodeAPI));
+            self.startRoomId = loadObj.startRoom ? assetIDs.getVal(loadObj.startRoom) : self.rooms[0].id;
         },
         purgeMissingReferences(){
-            const spriteMap = new Map<number, Core.Sprite>();
-            const objectMap = new Map<number, Core.Game_Object>();
-            const logicMap = new Map<number, Core.iEditorLogic>();
-            const roomMap = new Map<number, Core.Room>();
+            const spriteMap = new Map<symbol, Core.Sprite>();
+            const objectMap = new Map<symbol, Core.Game_Object>();
+            const logicMap = new Map<symbol, Core.iEditorLogic>();
+            const roomMap = new Map<symbol, Core.Room>();
             const assetMap: Core.AssetMap = {
                 sprite: spriteMap,
                 object: objectMap,

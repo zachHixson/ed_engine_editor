@@ -29,7 +29,7 @@ interface iConsoleLine {
 }
 
 const emit = defineEmits<{
-    openNodeException: [{nodeId: number, logicId: number}],
+    openNodeException: [{nodeId: symbol, logicId: symbol}],
 }>();
 
 const mainStore = useMainStore();
@@ -198,7 +198,7 @@ function dbgScrollToBottom(): void {
     nextTick(()=>listEl?.scrollTo(0, listEl.scrollHeight));
 }
 
-function openNodeException(nodeId: number, logicId: number): void {
+function openNodeException(nodeId: symbol, logicId: symbol): void {
     close();
     emit('openNodeException', {nodeId, logicId});
 }

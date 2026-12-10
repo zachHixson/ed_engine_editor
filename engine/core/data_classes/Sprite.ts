@@ -2,6 +2,7 @@ import { CATEGORY_ID } from '../Enums';
 import { createCanvas } from '../Draw';
 import { Asset_Base, AssetSave } from './Asset_Base';
 import { NavState, tNavSaveData } from '../NavState';
+import { Cached_Generator } from '../Cached_Generator';
 
 /*
     Save Format Doc:
@@ -247,9 +248,9 @@ export class Sprite extends Asset_Base {
         return this.frameIsEmpty(0) ? null : this.drawToCanvas(0);
     }
 
-    toSaveData(): SpriteSave {
+    toSaveData(assetIDs: Cached_Generator<symbol, number>): SpriteSave {
         return [
-            ...this.getBaseAssetData(),
+            ...this.getBaseAssetData(assetIDs),
             Sprite.compressFrames(this.frames),
             this.navState.toSaveData(),
         ];
@@ -286,12 +287,12 @@ export class Sprite extends Asset_Base {
         return imgDataFrames;
     }
 
-    static fromSaveData(data: SpriteSave): Sprite {
-        return new Sprite()._loadSaveData(data);
+    static fromSaveData(data: SpriteSave, assetIDs: Cached_Generator<number, symbol>): Sprite {
+        return new Sprite()._loadSaveData(data, assetIDs);
     }
 
-    private _loadSaveData(data: SpriteSave): Sprite {
-        this.loadBaseAssetData(data);
+    private _loadSaveData(data: SpriteSave, assetIDs: Cached_Generator<number, symbol>): Sprite {
+        this.loadBaseAssetData(data, assetIDs);
         this.frames = Sprite.decompressFrames(data[3]);
         this.navState = NavState.fromSaveData(data[4]);
         return this;

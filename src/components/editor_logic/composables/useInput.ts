@@ -2,7 +2,6 @@ import { ref, reactive, onMounted, onBeforeUnmount } from 'vue';
 import { NAV_TOOL_TYPE } from '@/components/common/NavControlPanel.vue';
 import { useLogicEditorStore } from "@/stores/LogicEditor";
 import { DomRefs, ActionData, LogicEditorState, LogicMainEventBus, LOGIC_ACTION } from '../LogicMain.vue';
-import type Node_Connection from '../node_components/Node_Connection';
 import type { iHoverSocket, IOSocket } from '../node_components/Socket.vue';
 import Core from '@/core';
 import type { ActionMakeConnectionProps, ActionRemoveConnectionProps } from './useConnection';
@@ -11,6 +10,9 @@ import type Logic from '@/components/editor_logic/node_components/Logic';
 
 const { Vec2 } = Core;
 type Vec2 = Core.Vec2;
+
+type ConnectionMap = Map<string, Core.iNodeConnection>;
+type NodeConnectionMap = Map<symbol, ConnectionMap>;
 
 export default function useInput(
     props: { selectedAsset: Logic },
@@ -226,43 +228,56 @@ export default function useInput(
     }
 
     function checkLoop(leftNode: Core.iEditorNode, rightNode: Core.iEditorNode): boolean {
-        const connectionMap = new Map();
-        const checkedNodes = new Map();
+        const nodeConnectionMap: NodeConnectionMap = new Map();
+        const checkedNodes = new Set<symbol>();
         const connections = props.selectedAsset.connections;
 
         for (let i = 0; i < connections.length - 1; i++){
             const connection = connections[i];
-            const id = connection.startNode?.nodeId + '/' + connection.startSocketId;
-            connectionMap.set(id, connection);
+
+            if (!connection.startNode) throw new Error('Existing node connection does not have start node');
+
+            let connectionMap = nodeConnectionMap.get(connection.startNode.nodeId) ?? null;
+
+            if (!connectionMap) {
+                connectionMap = new Map();
+                nodeConnectionMap.set(connection.startNode.nodeId, connectionMap);
+            }
+
+            connectionMap.set(connection.startSocketId!, connection);
         }
 
-        checkedNodes.set(rightNode.nodeId, true);
+        checkedNodes.add(rightNode.nodeId);
 
-        return _checkLoop({endNode: leftNode}, connectionMap, checkedNodes);
+        return _checkLoop({endNode: leftNode}, nodeConnectionMap, checkedNodes);
     }
 
-    function _checkLoop(connection: {endNode: Core.iEditorNode | null}, connectionMap: Map<string, Node_Connection>, checkedNodes: Map<number, boolean>): boolean {
+    function _checkLoop(connection: {endNode: Core.iEditorNode | null}, nodeConnectionMap: NodeConnectionMap, checkedNodes: Set<symbol>): boolean {
         const curNode = connection.endNode!;
         const socketArr: {id: string}[] = [];
         let foundLoop = false;
 
-        if (checkedNodes.get(curNode.nodeId)){
+        if (checkedNodes.has(curNode.nodeId)){
             return true;
         }
 
-        checkedNodes.set(curNode.nodeId, true);
+        checkedNodes.add(curNode.nodeId);
 
         curNode.outTriggers?.forEach(trigger => socketArr.push(trigger));
         curNode.outputs?.forEach(output => socketArr.push(output));
 
         for (let i = 0; !foundLoop && i < socketArr.length; i++){
             const socket = socketArr[i];
-            const connectionPath = curNode.nodeId + '/' + socket.id;
-            const nextConnection = connectionMap.get(connectionPath);
+            const nodeConnections = nodeConnectionMap.get(curNode.nodeId);
+            let nextConnection: Core.iNodeConnection | null = null;
+
+            if (nodeConnections) {
+                nextConnection = nodeConnections.get(socket.id) ?? null;
+            }
 
             if (nextConnection){
-                const checkedNodesCopy = new Map(checkedNodes);
-                foundLoop ||= _checkLoop(nextConnection, connectionMap, checkedNodesCopy);
+                const checkedNodesCopy = new Set(checkedNodes);
+                foundLoop ||= _checkLoop(nextConnection, nodeConnectionMap, checkedNodesCopy);
             }
         }
 

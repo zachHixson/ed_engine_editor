@@ -6,7 +6,7 @@ import { easeOutBack } from "../Util";
 
 interface iInstanceData {
     instance: Instance_Base,
-    imageId: number | string,
+    imageId: symbol,
     frameNumber: number,
     pool: number,
     bufferLocation: number,
@@ -21,7 +21,7 @@ interface iAtlasData {
     spriteOffsetBuffer: WGL.Attribute,
     orientationBuffer: WGL.Attribute,
     backAnimBuffer: WGL.Attribute,
-    bufferLocations: Array<number>,
+    bufferLocations: Array<symbol>,
     renderLength: number,
 }
 
@@ -150,7 +150,7 @@ export class Instance_Renderer {
     private _atlasTextureUniform: WGL.Texture_Uniform;
 
     //instance properties
-    private _instanceMap = new Map<number, iInstanceData>();
+    private _instanceMap = new Map<symbol, iInstanceData>();
     private _atlasPool = new Array<iAtlasData>();
 
     constructor(gl: WebGL2RenderingContext, tileSize: number, atlasSize: number, generateMipmaps = false, useDepth = false){
@@ -277,7 +277,7 @@ export class Instance_Renderer {
         this._colorOverrideUniform.set(color.r, color.g, color.b, 1.0);
     }
 
-    hasInstance(instanceId: number): boolean {
+    hasInstance(instanceId: symbol): boolean {
         return !!this._instanceMap.get(instanceId);
     }
 
@@ -333,7 +333,7 @@ export class Instance_Renderer {
         const instanceData = this._instanceMap.get(instance.id);
 
         if (!instanceData) {
-            console.warn(`Warning: Attempting to remove instance ID '${instance.id}' that does not exist in renderer`);
+            console.warn(`Warning: Attempting to remove instance ID that does not exist in instance_renderer`);
             return;
         }
 
@@ -355,7 +355,7 @@ export class Instance_Renderer {
         const instanceData = this._instanceMap.get(instance.id);
 
         if (!instanceData) {
-            console.warn(`Warning: Attempting to update instance ID '${instance.id}' that does not exist in renderer`);
+            console.warn(`Warning: Attempting to update instance ID that does not exist in instance_renderer`);
             return;
         }
 
@@ -388,7 +388,7 @@ export class Instance_Renderer {
         this._atlasPool = [];
     }
 
-    updateSprite(id: number | string, sprite: ImageData[]): void {
+    updateSprite(id: symbol, sprite: ImageData[]): void {
         const pool = this._atlasPool.find((atlasData) => atlasData.atlas.checkExists(id));
 
         if (!pool) return;

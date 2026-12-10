@@ -5,13 +5,14 @@ import { CATEGORY_ID, INSTANCE_TYPE } from '@engine/core/Enums';
 import type { AssetMap } from '@engine/core/interfaces';
 import { NavState, tNavSaveData } from '@engine/core/NavState';
 import { Color } from '@engine/core/Draw';
-import { Asset_Base, AssetSave } from './Asset_Base';
-import { Instance_Base, InstanceBaseSave } from './Instance_Base';
+import { Asset_Base, type AssetSave } from './Asset_Base';
+import { Instance_Base, InstanceBaseSave, IDMapGroup } from './Instance_Base';
 import { Instance_Sprite, InstanceSpriteSave } from './Instance_Sprite';
 import { Instance_Object, InstanceObjectSave } from './Instance_Object';
 import { Instance_Logic } from './Instance_Logic';
 import { Instance_Exit, ExitSave } from './Instance_Exit';
 import { Linked_List } from '@engine/core/Linked_List';
+import { Cached_Generator } from '@engine/core/Cached_Generator';
 
 export type RoomSave = [
     ...AssetSave,
@@ -24,25 +25,28 @@ export type RoomSave = [
     navData: tNavSaveData,
 ];
 
-function instanceFromSave(inst: InstanceBaseSave, assetMap: AssetMap): Instance_Base {
+function instanceFromSave(inst: InstanceBaseSave, idMaps: IDMapGroup<number, symbol>, assetMap: AssetMap): Instance_Base {
     const instType = inst[2];
 
     switch(instType){
         case INSTANCE_TYPE.SPRITE:
             return Instance_Sprite.fromSaveData(
                 inst as unknown as InstanceSpriteSave,
+                idMaps,
                 assetMap.sprite
             );
         case INSTANCE_TYPE.OBJECT:
             return Instance_Object.fromSaveData(
                 inst as unknown as InstanceObjectSave,
+                idMaps,
                 assetMap.object
             );
         case INSTANCE_TYPE.EXIT:
-            return Instance_Exit.fromSaveData(inst as unknown as ExitSave);
+            return Instance_Exit.fromSaveData(inst as unknown as ExitSave, idMaps);
         case INSTANCE_TYPE.LOGIC:
             const logicInstance = Instance_Logic.fromSaveData(
                 inst as unknown as InstanceObjectSave,
+                idMaps,
                 assetMap.object
             );
 
@@ -57,8 +61,6 @@ function instanceFromSave(inst: InstanceBaseSave, assetMap: AssetMap): Instance_
 }
 
 export class Room extends Asset_Base {
-    private static _curInstId: number = 0;
-
     private _instances: Linked_List<Instance_Base> = new Linked_List();
     private _spacialCollection: Spacial_Collection<Instance_Base> | null = null;
 
@@ -70,7 +72,6 @@ export class Room extends Asset_Base {
     gravity: number = 9.81;
 
     get category_ID(){return CATEGORY_ID.ROOM}
-    get curInstId(){return Room._curInstId++}
     get instances(){return this._instances}
 
     clone(): Room {
@@ -81,11 +82,19 @@ export class Room extends Asset_Base {
         return clone;
     }
 
-    toSaveData(): RoomSave {
+    toSaveData(assetIDs: Cached_Generator<symbol, number>): RoomSave {
+        const idMaps: IDMapGroup<symbol, number> = {
+            assetIDs,
+            instanceIDs: new Cached_Generator<symbol, number>((()=>{
+                let curID = 1;
+                return ()=>curID++;
+            })()),
+        };
+
         return [
-            ...this.getBaseAssetData(),
-            this.camera.toSaveData(),
-            this.instances.toArray().map(i => i.toSaveData()),
+            ...this.getBaseAssetData(assetIDs),
+            this.camera.toSaveData(idMaps.instanceIDs),
+            this.instances.toArray().map(i => i.toSaveData(idMaps)),
             this.bgColor.toHex().replace('#', ''),
             +this.persist as (0 | 1),
             +this.useGravity as (0 | 1),
@@ -94,15 +103,20 @@ export class Room extends Asset_Base {
         ] as RoomSave;
     }
 
-    static fromSaveData(data: RoomSave, assetMap: AssetMap): Room {
-        return new Room()._loadSaveData(data, assetMap);
+    static fromSaveData(data: RoomSave, assetIDs: Cached_Generator<number, symbol>, assetMap: AssetMap): Room {
+        const idMaps: IDMapGroup<number, symbol> = {
+            assetIDs,
+            instanceIDs: new Cached_Generator<number, symbol>((id)=>Symbol(id)),
+        };
+
+        return new Room()._loadSaveData(data, idMaps, assetMap);
     }
 
-    private _loadSaveData(data: RoomSave, assetMap: AssetMap){
+    private _loadSaveData(data: RoomSave, idMaps: IDMapGroup<number, symbol>, assetMap: AssetMap){
         const instancesSerial = data[4];
 
-        this.loadBaseAssetData(data);
-        this.camera = Camera.fromSaveData(data[3]);
+        this.loadBaseAssetData(data, idMaps.assetIDs);
+        this.camera = Camera.fromSaveData(data[3], idMaps.instanceIDs);
         this.bgColor = new Color().fromHex(data[5]);
         this.persist = !!data[6];
         this.useGravity = !!data[7];
@@ -111,10 +125,9 @@ export class Room extends Asset_Base {
 
         for (let i = 0; i < instancesSerial.length; i++){
             const curInstance = instancesSerial[i];
-            const newInstance = instanceFromSave(curInstance, assetMap);
+            const newInstance = instanceFromSave(curInstance, idMaps, assetMap);
 
             this.addInstance(newInstance)
-            Room._curInstId = Math.max(newInstance.id + 1, Room._curInstId);
         }
 
         return this;
@@ -151,7 +164,7 @@ export class Room extends Asset_Base {
         this._spacialCollection?.add(newInstance);
     }
 
-    getInstanceById(instId: number): Instance_Base | null {
+    getInstanceById(instId: symbol): Instance_Base | null {
         return this.instances.find(i => i.id == instId) ?? null;
     }
 
@@ -164,7 +177,7 @@ export class Room extends Asset_Base {
         return this._spacialCollection.getByRadius(pos, radius);
     }
 
-    removeInstance(instId: number): Instance_Base | null {
+    removeInstance(instId: symbol): Instance_Base | null {
         const instance = this._instances.remove(i => i.id == instId);
 
         instance?.clearRoom();
@@ -178,7 +191,7 @@ export class Room extends Asset_Base {
         this._spacialCollection?.updatePosition(instRef.id);
     }
 
-    hasInstance(instanceId: number): boolean {
+    hasInstance(instanceId: symbol): boolean {
         let doesExist = false;
 
         this.instances.forEach(i => doesExist ||= i.id == instanceId);

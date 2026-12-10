@@ -49,7 +49,7 @@ const props = defineProps<{
     socket: Socket;
     isInput: boolean;
     parentConnections: Core.iNodeConnection[];
-    parentId: number;
+    parentId: symbol;
     desc: string | undefined;
 }>();
 
@@ -206,7 +206,7 @@ function emitValueChanged(newVal: unknown): void {
 }
 
 function mouseDown(event: MouseEvent): void {
-    const connection = new Node_Connection({id: 0});
+    const connection = new Node_Connection({id: Symbol()});
 
     event.stopPropagation();
 

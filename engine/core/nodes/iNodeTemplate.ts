@@ -1,6 +1,6 @@
 import { SOCKET_TYPE } from "./Node_Enums";
-import { iEventContext, iTemplateLifecycle, iEditorNodeMethod, iEngineNodeMethod, iEngineNode } from "@engine/core/LogicInterfaces";
-import { Widget, Widget_Template } from "./Widget";
+import { iEventContext, iTemplateLifecycle, iEngineNode } from "@engine/core/LogicInterfaces";
+import { Widget } from "./Widget";
 
 export interface iNodeTemplate extends iTemplateLifecycle {
     id: string;
@@ -16,7 +16,7 @@ export interface iNodeTemplate extends iTemplateLifecycle {
     inTriggers?: Array<iInTrigger>;
     outTriggers?: Array<string>;
     inputs?: Array<iInput>;
-    widget?: Widget_Template;
+    widget?: ()=>Widget;
     outputs?: Array<iOutput>;
     execute?(eventContext: iEventContext, data: unknown): void;
     refresh?(): void;

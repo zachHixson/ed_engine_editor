@@ -178,7 +178,7 @@ watch(state.visibleConnections, ()=>{
     nextTick(()=>relinkConnections());
 });
 
-const focusListener = (nodeId: number) => focusOnNodes([nodeId]);
+const focusListener = (nodeId: symbol) => focusOnNodes([nodeId]);
 
 const { stepForward, stepBackward } = useUndoHelpers(actionData.undoStore, actionData.actionMap, actionData.revertMap);
 
@@ -347,7 +347,7 @@ function resize(): void {
     LogicMainEventBus.onNavSetContainerDimensions.emit(dim);
 }
 
-function focusOnNodes(nodeIds: number[]): void {
+function focusOnNodes(nodeIds: symbol[]): void {
     const nodes = props.selectedAsset.nodes.filter(n => nodeIds.includes(n.nodeId))!;
     const graphId = nodes[0].graphId;
 
@@ -489,7 +489,7 @@ function revertChangeInput(data: Core.ActionCallbackData): void {
             <div :ref="domRefs.nodeNavRef" class="node-nav-wrapper">
                 <Connection
                     v-for="connection in state.visibleConnections.value"
-                    :key="`connection,${selectedAsset.id},${selectedAsset.selectedGraphId},${connection.id}`"
+                    :key="connection.id"
                     :ref="domRefs.connectionRefs"
                     :connectionObj="connection"
                     :clientToNavSpace="clientToNavPos"
@@ -499,7 +499,7 @@ function revertChangeInput(data: Core.ActionCallbackData): void {
                     @forceUpdate="queueForceConnectionUpdate"/>
                 <Node
                     v-for="node in state.visibleNodes.value"
-                    :key="`node,${selectedAsset.id},${selectedAsset.selectedGraphId},${node.nodeId}`"
+                    :key="node.nodeId"
                     :ref="domRefs.nodeRefs"
                     :nodeObj="node"
                     :clientToNavSpace="clientToNavPos"

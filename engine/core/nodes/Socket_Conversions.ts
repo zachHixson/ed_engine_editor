@@ -22,7 +22,7 @@ const {
     BOOL,
 } = SOCKET_TYPE;
 
-export function assetToInstance(asset: Asset_Base | iEngineLogic, id: number, pos: Vec2): Instance_Base | null {
+export function assetToInstance(asset: Asset_Base | iEngineLogic, id: symbol, pos: Vec2): Instance_Base | null {
     if (!asset) return null;
 
     switch(asset.category_ID){

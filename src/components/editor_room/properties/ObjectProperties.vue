@@ -20,7 +20,7 @@ const emit = defineEmits<{
     instGroupChanged: [iGroupChangedProps],
 }>();
 
-const collisionOverrides = Core.Instance_Object.COLLISION_OVERRIDES;
+const collisionOverrides = Core.INSTANCE_COLLISION_OVERRIDE;
 
 function setInstProp(propObj: Partial<Core.Instance_Object>): void {
     emit('instPropSet', propObj);
@@ -43,7 +43,7 @@ function setInstanceName(newName: string): void {
         </div>
         <div class="control">
             <label for="instName">{{ t('room_editor.instance_name') }}:</label>
-            <input id="instName" type="text" :value="selectedObject!.name" v-tooltip="t('room_editor.tt_inst_name')"
+            <input id="instName" type="text" :value="selectedObject!.name" v-tooltip="t('room_editor.tt_inst_name')" :placeholder="selectedObject.objRef.name"
                 @change="setInstanceName(($event.target as HTMLInputElement).value)" v-input-active/>
         </div>
         <div class="control">
@@ -57,7 +57,7 @@ function setInstanceName(newName: string): void {
                     { name: t('room_editor.on'), id: collisionOverrides.FORCE, value: collisionOverrides.FORCE},
                     { name: t('room_editor.off'), id: collisionOverrides.IGNORE, value: collisionOverrides.IGNORE},
                 ]"
-                @change="setInstProp({collisionOverride: $event})"
+                @change="setInstProp({collisionOverride: $event as (Core.INSTANCE_COLLISION_OVERRIDE | undefined)})"
                 v-tooltip="t('room_editor.tt_coll_ovr')"
                 ></SearchDropdown>
         </div>

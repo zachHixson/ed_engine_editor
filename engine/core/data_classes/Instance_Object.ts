@@ -5,10 +5,11 @@ import { Instance_Exit } from './Instance_Exit';
 import { Game_Object } from './Game_Object';
 import { InstanceAnimEvent, iCollisionEvent, Instance_Base, InstanceBaseSave } from './Instance_Base';
 import { iEngineVariable } from '@engine/core/LogicInterfaces';
-import type { AssetMap } from '@engine/core/interfaces';
 import { u32ToVec2 } from '@engine/core/Util';
+import type { AssetMap } from '@engine/core/interfaces';
+import type { IDMapGroup } from './Instance_Base';
 
-enum COLLISION_OVERRIDE {
+export enum INSTANCE_COLLISION_OVERRIDE {
     KEEP = 'K',
     FORCE = 'F',
     IGNORE = 'I',
@@ -22,9 +23,8 @@ export type InstanceObjectSave = [
 ];
 
 export class Instance_Object extends Instance_Base {
-    static DEFAULT_INSTANCE_ICON_ID = 'INSTANCE_ICON';
+    static DEFAULT_INSTANCE_ICON_ID = Symbol('INSTANCE_OBJECT_ICON');
     static DEFAULT_INSTANCE_ICON = [new ImageData(Sprite.DIMENSIONS, Sprite.DIMENSIONS)];
-    static COLLISION_OVERRIDES = COLLISION_OVERRIDE;
 
     protected  _objRef: Game_Object;
 
@@ -36,17 +36,17 @@ export class Instance_Object extends Instance_Base {
     private _useIcon = false;
 
     gravityOverride: boolean | null = null;
-    collisionOverride: COLLISION_OVERRIDE = COLLISION_OVERRIDE.KEEP;
+    collisionOverride: INSTANCE_COLLISION_OVERRIDE = INSTANCE_COLLISION_OVERRIDE.KEEP;
     localVariables: Map<string, iEngineVariable> = new Map();
     exposedProps: Map<string, unknown> = new Map();
 
-    constructor(id: number, pos: Readonly<Vec2>, objRef: Game_Object){
+    constructor(id: symbol, pos: Readonly<Vec2>, objRef: Game_Object){
         super(id, pos);
 
         this._objRef = objRef;
         this.sprite = this._objRef.sprite;
-        this.name = this._objRef.name + '_' + this.id;
-        this.collisionOverride = COLLISION_OVERRIDE.KEEP;
+        this.name = '';
+        this.collisionOverride = INSTANCE_COLLISION_OVERRIDE.KEEP;
 
         //engine props
         if (window.IS_ENGINE){
@@ -62,7 +62,7 @@ export class Instance_Object extends Instance_Base {
 
     get TYPE(){return INSTANCE_TYPE.OBJECT};
     get sourceId(){return this._objRef.id};
-    get COLLISION_OVERRIDES(){return COLLISION_OVERRIDE};
+    get COLLISION_OVERRIDES(){return INSTANCE_COLLISION_OVERRIDE};
 
     get objRef(){return this._objRef};
     set objRef(obj: Game_Object){this._objRef = obj};
@@ -77,9 +77,9 @@ export class Instance_Object extends Instance_Base {
     get logic(){return this._objRef.logicScript};
     get isSolid(){
         switch(this.collisionOverride){
-            case COLLISION_OVERRIDE.KEEP: return this._objRef.isSolid;
-            case COLLISION_OVERRIDE.FORCE: return true;
-            case COLLISION_OVERRIDE.IGNORE: return false;
+            case INSTANCE_COLLISION_OVERRIDE.KEEP: return this._objRef.isSolid;
+            case INSTANCE_COLLISION_OVERRIDE.FORCE: return true;
+            case INSTANCE_COLLISION_OVERRIDE.IGNORE: return false;
         }
     }
     get applyGravity(){return this.gravityOverride == null ? this.objRef.applyGravity : this.gravityOverride}
@@ -152,10 +152,10 @@ export class Instance_Object extends Instance_Base {
         return clone;
     }
 
-    override toSaveData(): [...InstanceObjectSave, ...unknown[]] {
+    override toSaveData(idMaps: IDMapGroup<symbol, number>): [...InstanceObjectSave, ...unknown[]] {
         return [
-            ...this.getBaseSaveData(),
-            this._objRef.id,
+            ...this.getBaseSaveData(idMaps),
+            idMaps.assetIDs.getVal(this._objRef.id),
             this._zDepthOverride ?? '',
             this.collisionOverride,
         ];
@@ -165,22 +165,24 @@ export class Instance_Object extends Instance_Base {
         return !assetMap.object.get(this._objRef.id);
     }
 
-    static fromSaveData(data: InstanceObjectSave, objMap: Map<number, Game_Object>): Instance_Object {
+    static fromSaveData(data: InstanceObjectSave, idMaps: IDMapGroup<number, symbol>, objMap: Map<symbol, Game_Object>): Instance_Object {
+        const objSymbol = idMaps.assetIDs.getVal(data[10]);
+
         const newObj = new Instance_Object(
-            data[0],
+            idMaps.instanceIDs.getVal(data[0]),
             u32ToVec2(data[3]),
-            objMap.get(data[10])!
+            objMap.get(objSymbol)!
         );
-        newObj._loadSaveData(data);
+        newObj._loadSaveData(data, idMaps);
 
         return newObj;
     }
 
-    private _loadSaveData(data: InstanceObjectSave): void {
-        this.loadBaseSaveData(data);
+    private _loadSaveData(data: InstanceObjectSave, idMaps: IDMapGroup<number, symbol>): void {
+        this.loadBaseSaveData(data, idMaps);
 
         this.zDepthOverride = data[4] == '' ? null : data[4];
-        this.collisionOverride = data[12] as COLLISION_OVERRIDE;
+        this.collisionOverride = data[12] as INSTANCE_COLLISION_OVERRIDE;
     }
 
     executeNodeEvent(eventName: string, data?: unknown): void {

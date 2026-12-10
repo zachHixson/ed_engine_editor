@@ -1,7 +1,7 @@
 import { iNodeTemplate, iInput } from './iNodeTemplate';
 import {SOCKET_TYPE, SOCKET_DEFAULT} from './Node_Enums';
 import type { ActionCallbackData } from '@engine/core/interfaces';
-import { iEditorNode, iEngineNode, iEventContext, iVarInfo, iEditorAPI, iNodeInputEvent, NodeSave , iSocketInfo} from '@engine/core/LogicInterfaces';
+import { iEditorNode, iEngineNode, iEventContext, iVarInfo, iEditorAPI, iNodeInputEvent, NodeSave} from '@engine/core/LogicInterfaces';
 import { isEngineNode, type GenericNode } from './Node_Library';
 import { canConvertSocket } from './Socket_Conversions';
 import { WIDGET_TYPE, WidgetVarInfo } from './Widget';
@@ -125,7 +125,7 @@ export default catVariables;
         const {name, type, isGlobal, isList} = this.getNodeData<iVarInfo>();
         const valSocket = this.inputs.get('initial_value')!;
         const outSocket = this.outputs.get('_value')!;
-        const widget = this.widget as WidgetVarInfo['widget'];
+        const widget = this.widget as WidgetVarInfo;
         const varType = SOCKET_TYPE[type];
 
         if (widget.options == undefined) {
@@ -176,9 +176,9 @@ export default catVariables;
         editorCanDelete: false,
         showEditButton: true,
         reverseOutputs: true,
-        widget: {
+        widget: ()=>({
             type: WIDGET_TYPE.VAR_INFO,
-        },
+        }),
         inputs: [
             {id: 'initial_value', type: SOCKET_TYPE.NUMBER, default: 0, hideSocket: true, flipInput: true},
         ],

@@ -8,7 +8,7 @@ export default abstract class Transition_Base {
 
     protected _active = false;
 
-    onRoomLoad = new Event_Emitter<(roomId: number)=>void>(this);
+    onRoomLoad = new Event_Emitter<(roomId: symbol)=>void>(this);
     onCompleted = new Event_Emitter<()=>void>(this);
 
     constructor(gl: WebGL2RenderingContext, renderer: Renderer){
@@ -19,6 +19,6 @@ export default abstract class Transition_Base {
     abstract get type(): TRANSITION_TYPE;
     get active(){return this._active}
 
-    abstract start(roomId: number): void;
+    abstract start(roomId: symbol): void;
     abstract render(deltaTime: number): void;
 }

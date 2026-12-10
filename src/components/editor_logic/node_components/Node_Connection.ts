@@ -1,7 +1,7 @@
 import Core from '@/core';
 
 type tConnectionConstructor = {
-    id: number,
+    id: symbol,
 } & Partial<{
     type: Core.Node_Enums.SOCKET_TYPE,
     graphId: number,
@@ -19,7 +19,7 @@ export default class Node_Connection implements Core.iNodeConnection {
     private _startSocketId: string | null = null;
     private _endSocketId: string | null = null;
 
-    id: number;
+    id: symbol;
     type: Core.Node_Enums.SOCKET_TYPE | null;
     graphId: number;
     canConnect: boolean;
@@ -77,7 +77,7 @@ export default class Node_Connection implements Core.iNodeConnection {
         this.endSocketEl = null;
     }
 
-    toSaveData(): Core.ConnectionSave {
+    toSaveData(connectionIDs: Core.Cached_Generator<symbol, number>, nodeIDs: Core.Cached_Generator<symbol, number>): Core.ConnectionSave {
         const {id, graphId, startNode, endNode} = this;
         const startSocketId = this.startSocketId!;
         const endSocketId = this.endSocketId!;
@@ -85,28 +85,28 @@ export default class Node_Connection implements Core.iNodeConnection {
         const endNodeId = endNode!.nodeId;
 
         return [
-            id,
+            connectionIDs.getVal(id),
             graphId,
             startSocketId,
             endSocketId,
-            startNodeId,
-            endNodeId,
+            nodeIDs.getVal(startNodeId),
+            nodeIDs.getVal(endNodeId),
         ];
     }
 
-    static fromSaveData(data: Core.ConnectionSave, nodeMap: Map<number, Core.iEditorNode>): Node_Connection {
+    static fromSaveData(data: Core.ConnectionSave, connectionIDs: Core.Cached_Generator<number, symbol>, nodeIDs: Core.Cached_Generator<number, symbol>, nodeMap: Map<symbol, Core.iEditorNode>): Node_Connection {
         const newData : tConnectionConstructor = {
-            id: data[0],
+            id: connectionIDs.getVal(data[0]),
             graphId: data[1],
             startSocketId: data[2],
             endSocketId: data[3],
         };
-        return new Node_Connection(newData)._loadSaveData(data, nodeMap);
+        return new Node_Connection(newData)._loadSaveData(data, nodeIDs, nodeMap);
     }
 
-    private _loadSaveData(data: Core.ConnectionSave, nodeMap: Map<number, Core.iEditorNode>){
-        this.startNode = nodeMap.get(data[4])!;
-        this.endNode = nodeMap.get(data[5])!;
+    private _loadSaveData(data: Core.ConnectionSave, nodeIDs: Core.Cached_Generator<number, symbol>, nodeMap: Map<symbol, Core.iEditorNode>){
+        this.startNode = nodeMap.get(nodeIDs.getVal(data[4]))!;
+        this.endNode = nodeMap.get(nodeIDs.getVal(data[5]))!;
         this.type = this.startNode.template.outputs?.find(i => i.id == this.startSocketId)?.type ?? null;
 
         return this;

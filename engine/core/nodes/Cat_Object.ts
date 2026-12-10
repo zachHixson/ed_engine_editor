@@ -1,7 +1,7 @@
 import { Vec2 } from "linearz";
 import { iInput, iNodeTemplate } from "./iNodeTemplate";
-import { iEngineNode, iEditorNode, iEventContext} from "../LogicInterfaces";
-import { Instance_Base, Instance_Sprite, Instance_Object, Sprite, Game_Object, Node_Enums, Asset_Base, GenericNode, isEngineNode, Util } from "../core";
+import { iEngineNode, iEditorNode, iEventContext, NodeIDMaps } from "../LogicInterfaces";
+import { Instance_Base, Instance_Sprite, Instance_Object, Sprite, Game_Object, Node_Enums, GenericNode, isEngineNode, Util } from "../core";
 import { assetToInstance, instanceToAsset } from './Socket_Conversions';
 import { SOCKET_TYPE } from "./Node_Enums";
 import { WIDGET_TYPE, WidgetDirection, WidgetEnum } from './Widget';
@@ -12,6 +12,14 @@ const catObject: Readonly<iNodeTemplate>[] = [];
 const category = 'object';
 
 export default catObject;
+
+function assetIDToSaveData(widgetData: unknown, idMaps: NodeIDMaps<symbol, number>): number {
+    return idMaps.assetIDs.getVal(<symbol>widgetData)
+}
+
+function assetIDFromSaveData(widgetData: unknown, idMaps: NodeIDMaps<number, symbol>): symbol {
+    return idMaps.assetIDs.getVal(<number>widgetData);
+}
 
 {// Remove Instance
     const instInp = {id: 'instance', type: SOCKET_TYPE.INSTANCE, default: null} as const satisfies iInput;
@@ -44,7 +52,7 @@ export default catObject;
 {// Object Input
     function getObject(this: iEngineNode): Game_Object | null {
         const objects = this.engine.gameData.objects;
-        const selectedEnum = this.widgetData as number;
+        const selectedEnum = this.widgetData as symbol;
 
         return objects.find(o => o.id == selectedEnum) ?? null;
     }
@@ -52,13 +60,16 @@ export default catObject;
     const objectInput = {
         id:'object_input',
         category,
-        widget: {
+        widget: ()=>({
             type: WIDGET_TYPE.ENUM,
             options: {
                 showSearch: true,
                 showThumbnail: true,
             },
-        },
+            data: null,
+            toSaveData: assetIDToSaveData,
+            fromSaveData: assetIDFromSaveData,
+        }),
         outputs: [
             { id: '_o', type: SOCKET_TYPE.ASSET, execute: getObject },
         ],
@@ -83,7 +94,7 @@ export default catObject;
                     return o.sprite.frameIsEmpty(o.startFrame) ? Instance_Object.DEFAULT_INSTANCE_ICON[0] : o.sprite?.frames[o.startFrame];
                 })()
             })).sort((a: SortableAsset, b: SortableAsset)=>a.sortOrder - b.sortOrder);
-            const widget = this.widget as WidgetEnum['widget'];
+            const widget = this.widget as WidgetEnum;
 
             widget.options.items = [genericNoOption, ...objects];
         },
@@ -165,8 +176,7 @@ export default catObject;
         const y = this.getInput(yInp, eventContext);
         const relative = this.getInput(relativeInp, eventContext);
         const pos = relative ? new Vec2(x, y).add(eventContext.instance.pos) : new Vec2(x, y);
-        const nextId = this.engine.room.curInstId;
-        const newInstance = assetToInstance(baseAsset, nextId, pos);
+        const newInstance = assetToInstance(baseAsset, Symbol(), pos);
         let instanceMap = this.getNodeData<NodeData>();
 
         if (newInstance){
@@ -224,7 +234,7 @@ export default catObject;
         const intersect = type && group;
 
         this.engine.room.instances.forEach(instance => {
-            if (instance.name == name){
+            if (instance.name.length > 0 && instance.name == name){
                 instances.push(instance);
                 return;
             }
@@ -296,7 +306,7 @@ export default catObject;
     const onlySolidInp = {id: 'only_solid', type: SOCKET_TYPE.BOOL, default: false} as const satisfies iInput;
 
     function raycast(this: iEngineNode, eventContext: iEventContext): Instance_Base[] {
-        const widgetDir = this.widgetData as WidgetDirection['widget']['data'];
+        const widgetDir = this.widgetData as WidgetDirection['data'];
         const startX = this.getOptionalInput(startXInp, eventContext);
         const startY = this.getOptionalInput(startYInp, eventContext);
         const distance = this.getInput(distanceInp, eventContext);
@@ -339,12 +349,10 @@ export default catObject;
         id: 'raycast',
         category,
         stackDataIO: true,
-        widget: {
+        widget: ()=>({
             type: WIDGET_TYPE.DIRECTION,
-            options: {
-                startDir: [1, 0],
-            },
-        },
+            data: [1, 0],
+        }),
         inputs: [
             startXInp,
             startYInp,
@@ -424,7 +432,7 @@ export default catObject;
     function setSprite(this: iEngineNode, eventContext: iEventContext): void {
         const instance = this.throwOnNullInput(instInp, eventContext, 'null_instance', false) ?? eventContext.instance;
         const widgetData = this.widgetData;
-        const spriteId: number = widgetData as number;
+        const spriteId: symbol = widgetData as symbol;
         const sprite = this.engine.gameData.sprites.find(s => s.id == spriteId);
 
         if (instance != Node_Enums.THROWN){
@@ -438,14 +446,17 @@ export default catObject;
     const setSpriteNode = {
         id: 'set_sprite',
         category,
-        widget: {
+        widget: ()=>({
             type: WIDGET_TYPE.ENUM,
             options: {
                 items: [],
                 showSearch: true,
                 showThumbnail: true,
             },
-        },
+            data: null,
+            toSaveData: assetIDToSaveData,
+            fromSaveData: assetIDFromSaveData,
+        }),
         inTriggers: [
             {id: '_i', execute: setSprite},
         ],
@@ -472,7 +483,7 @@ export default catObject;
                     return s.frames[0];
                 })(),
             })).sort((a: SortableAsset, b: SortableAsset)=>a.sortOrder - b.sortOrder);
-            const widget = this.widget as WidgetEnum['widget'];
+            const widget = this.widget as WidgetEnum;
 
             widget.options.items = [genericNoOption, ...sprites];
         },

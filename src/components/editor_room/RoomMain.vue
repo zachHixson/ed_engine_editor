@@ -67,8 +67,8 @@ import {
 import { useMainStore } from '@/stores/Main';
 import { useRoomEditorStore } from '@/stores/RoomEditor';
 import { useI18nStore } from '@/stores/I18n';
-import { useAdd, AddProps, ExitAddProps } from './composables/add';
-import { useSelectMove, MoveProps } from './composables/selectMove';
+import { useAdd } from './composables/add';
+import { useSelectMove } from './composables/selectMove';
 import { useDelete, DeleteProps } from './composables/delete';
 import { useCameraProps, CameraChangeProps } from './composables/cameraProps';
 import { useInstanceProps, InstanceChangeProps, InstanceGroupChangeProps } from './composables/instanceProps';

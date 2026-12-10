@@ -9,7 +9,7 @@ import { ref, nextTick } from 'vue';
 const { Vec2 } = Core;
 type Vec2 = Core.Vec2;
 
-export type MoveProps = { actionType: ROOM_ACTION.MOVE, instId?: number, instRef?: Core.Instance_Base, newPos?: Readonly<Vec2>, oldPos?: Vec2 };
+export type MoveProps = { actionType: ROOM_ACTION.MOVE, instId?: symbol, instRef?: Core.Instance_Base, newPos?: Readonly<Vec2>, oldPos?: Vec2 };
 
 export function useSelectMove(args: iActionArguments){
     const overlapBox = ref<HTMLDivElement>();

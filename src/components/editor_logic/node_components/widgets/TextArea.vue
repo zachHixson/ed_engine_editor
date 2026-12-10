@@ -5,10 +5,10 @@ import type { WidgetTextArea } from '@engine/core/nodes/Widget';
 const props = defineProps<{
     widget: unknown,
     widgetData: unknown,
-    setWidgetData: (data: WidgetTextArea['widget']['data'], commit?: boolean)=>void,
+    setWidgetData: (data: WidgetTextArea['data'], commit?: boolean)=>void,
 }>();
 
-const text = computed(()=>(props.widgetData as WidgetTextArea['widget']['data']) ?? '');
+const text = computed(()=>(props.widgetData as WidgetTextArea['data']) ?? '');
 
 onMounted(()=>{
     nextTick(()=>{

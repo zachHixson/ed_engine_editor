@@ -1,9 +1,9 @@
 <script lang="ts">
 export const AppEventBus = {
-    onUpdateAsset: new Core.Event_Emitter<(id?: number)=>void>(),
+    onUpdateAsset: new Core.Event_Emitter<(id?: symbol)=>void>(),
     onUpdateEditorTabs: new Core.Event_Emitter<()=>void>(),
     onAssetDeleted: new Core.Event_Emitter<()=>void>(),
-    onOpenNodeException: new Core.Event_Emitter<(nodeId: number, logicId: number)=>void>(),
+    onOpenNodeException: new Core.Event_Emitter<(nodeId: symbol, logicId: symbol)=>void>(),
 };
 </script>
 
@@ -97,7 +97,7 @@ onMounted(()=>{
     }, 60000);
 });
 
-function updateAssetPreviews(id?: number): void {
+function updateAssetPreviews(id?: symbol): void {
     AppEventBus.onUpdateAsset.emit(id);
 }
 
@@ -193,7 +193,7 @@ function dialogOpen(props: DialogBoxProps){
     dialogBoxEl.value!.dialogOpen(props);
 }
 
-function openNodeException({nodeId, logicId}: {nodeId: number, logicId: number}): void {
+function openNodeException({nodeId, logicId}: {nodeId: symbol, logicId: symbol}): void {
     const logicAsset = gameDataStore.logic.find(l => l.id == logicId) as Logic;
     assetBrowserStore.selectAsset(logicAsset);
     mainStore.setSelectedEditor(EDITOR_ID.LOGIC);

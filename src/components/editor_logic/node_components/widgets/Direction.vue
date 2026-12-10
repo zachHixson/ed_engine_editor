@@ -6,13 +6,13 @@ import Core from '@/core';
 const props = defineProps<{
     widget: unknown,
     widgetData: unknown,
-    setWidgetData: (data: WidgetDirection['widget']['data'], commit?: boolean)=>void,
+    setWidgetData: (data: WidgetDirection['data'], commit?: boolean)=>void,
 }>();
 
 const wheelRef = ref<HTMLDivElement>();
 
 const rad = computed(()=>{
-    const widgetData = props.widgetData as WidgetDirection['widget']['data'];
+    const widgetData = props.widgetData as WidgetDirection['data'];
 
     if (!widgetData) return 0;
 
@@ -25,16 +25,11 @@ let startPos: number[] | null = null;
 let mouseBtnDown = false;
 
 onMounted(()=>{
-    const widget = props.widget as WidgetDirection['widget'];
-    const widgetData = props.widgetData as WidgetDirection['widget']['data'];
+    const widget = props.widget as WidgetDirection;
+    const widgetData = props.widgetData as WidgetDirection['data'];
 
     if (widgetData){
         props.setWidgetData(widgetData, false);
-        return;
-    }
-
-    if (widget.options.startDir){
-        props.setWidgetData(widget.options.startDir, false);
         return;
     }
 
@@ -42,7 +37,7 @@ onMounted(()=>{
 });
 
 function mouseDown(event: MouseEvent){
-    const widgetData = props.widgetData as WidgetDirection['widget']['data'];
+    const widgetData = props.widgetData as WidgetDirection['data'];
 
     event.preventDefault();
     event.stopPropagation();
@@ -69,7 +64,7 @@ function mouseUp(event: MouseEvent){
 }
 
 function setCardinal(event: MouseEvent, x: number, y: number){
-    const widgetData = props.widgetData as WidgetDirection['widget']['data'];
+    const widgetData = props.widgetData as WidgetDirection['data'];
 
     event.stopPropagation();
     startPos = [...widgetData];
@@ -86,7 +81,7 @@ function setArbitrary(event: MouseEvent){
         )
         .subtractScalar((wheelRight - wheelLeft) / 2)
         .normalize();
-    const widgetData = props.widgetData as WidgetDirection['widget']['data'];
+    const widgetData = props.widgetData as WidgetDirection['data'];
 
     widgetData[0] = pos.x;
     widgetData[1] = -pos.y;
@@ -95,7 +90,7 @@ function setArbitrary(event: MouseEvent){
 }
 
 function commit(){
-    const widgetData = props.widgetData as WidgetDirection['widget']['data'];
+    const widgetData = props.widgetData as WidgetDirection['data'];
 
     if (startPos && startPos[0] == widgetData[0] && startPos![1] == widgetData[1]) return;
 

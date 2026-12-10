@@ -11,11 +11,11 @@ import {
     Event_Emitter,
     Node_Enums,
     tNavSaveData,
-    Asset_Base,
     AssetSave,
     ActionCallback,
     ActionCallbackData,
     Widget,
+    Cached_Generator,
 } from "./core";
 
 //types needed for node editor API, which is the only place the engine code has to know about editor types
@@ -25,6 +25,11 @@ import type { useGameDataStore } from "@src/stores/GameData";
 type Graph = {};
 type Connection = {};
 type vec = [number, number];
+
+export type NodeIDMaps<T, U> = {
+    assetIDs: Cached_Generator<T, U>,
+    nodeIDs: Cached_Generator<T, U>,
+};
 
 export type ConnectionSave = [
 	id: number,
@@ -41,7 +46,7 @@ export type NodeSave = [
     graphId: number,
     pos: vec,
     inputs: Array<[inputId: string, inputData: number | string]>,
-    widgetData: {[key: string]: unknown},
+    widgetData: unknown,
     extra: unknown,
 ];
 
@@ -61,7 +66,7 @@ export type LogicSave = [
 
 interface iNode_Base {
     template: iNodeTemplate;
-    nodeId: number;
+    nodeId: symbol;
     isEvent: boolean;
     widgetData?: unknown;
     setNodeData<T>(data: T): void;
@@ -100,34 +105,8 @@ export interface iTemplateLifecycle extends Partial<iEngineNodeLifecycle>, Parti
     registerActions?: (editorAPI: iEditorAPI)=>void; //Fired once per template each time the node editor is opened
 }
 
-export interface iNodeLifecycleEventsXXX {
-    registerActions?: (editorAPI: iEditorAPI)=>void; //Fired once per template each time the node editor is opened
-    init?: ()=>void; // Fired on constructor
-    beforeSave?: ()=>void;
-    afterSave?: (saveData: NodeSave)=>void;
-    beforeLoad?: (saveData: NodeSave)=>void;
-    afterLoad?: (saveData: NodeSave)=>void;
-    logicLoaded?: (logic: iEditorLogic | iEngineLogic)=>void;
-    afterGameDataLoaded?: ()=>void;
-    onCreate?: // Fired when instance is spawned, or when editor node is created
-        ((this: iEngineNode, eventContext: iEventContext)=>void) |
-        ((this: iEditorNode)=>void);
-    onBeforeMount?: ()=>void;
-    onMount?: ()=>void;
-    onNewVariable?: ()=>void;
-    onEdit?: ()=>void;
-    onInput?: (event: iNodeInputEvent)=>void;
-    onMove?: ()=>void;
-    onNewConnection?: (connection: iNodeConnection, isUndo?: boolean)=>void;
-    onRemoveConnection?: (connection: iNodeConnection, isUndo?: boolean)=>void;
-    onValueChange?: (value: unknown)=>void;
-    onDeleteStopped?: (protectedNodes: iEditorNode[])=>void;
-    onBeforeDelete?: ()=>void;
-    onBeforeUnmount?: ()=>void;
-}
-
 export interface iEditorLogic {
-    id: number;
+    id: symbol;
     name: string;
     graphs: Graph[];
     nodes: iEditorNode[];
@@ -139,11 +118,11 @@ export interface iEditorLogic {
     addNode(templateId: string, pos: Vec2, nodeAPI: iEditorAPI, nodeRef?: iEditorNode): iEditorNode;
     deleteNode(nodeRef: iEditorNode): void;
     addConnection(connectionObj: iNodeConnection): void;
-    removeConnection(id: number, connectionObj?: Connection): boolean;
+    removeConnection(id: symbol, connectionObj?: Connection): boolean;
     setLocalVariable(name: string, type: SOCKET_TYPE, isList: boolean): void;
     getLocalVariable(name: string): iEditorVariable | undefined;
     deleteLocalVariable(name: string): void;
-    toSaveData(): LogicSave;
+    toSaveData(assetIDs: Cached_Generator<symbol, number>): LogicSave;
 }
 
 export interface iEditorNodeInTrigger extends iInTrigger {
@@ -198,14 +177,14 @@ export interface iEditorNode extends iNode_Base, iEditorNodeLifecycle {
 
     setDomRef(domRef: HTMLDivElement): void;
     setPos(newPos: Readonly<Vec2>): void;
-    toSaveData(): NodeSave;
+    toSaveData(idMaps: NodeIDMaps<symbol, number>): NodeSave;
     refresh(): void;
 
     getInput(inputName: string): number | string | boolean | null;
 }
 
 export interface iNodeConnection {
-    id: number;
+    id: symbol;
     type: Node_Enums.SOCKET_TYPE | null;
     graphId: number;
     canConnect: boolean;
@@ -220,7 +199,7 @@ export interface iNodeConnection {
     onConnectionUpdate: Event_Emitter<()=>void>;
     onForceUpdate: Event_Emitter<()=>void>;
 
-    toSaveData(): ConnectionSave;
+    toSaveData(connectionIDs: Cached_Generator<symbol, number>, nodeIDs: Cached_Generator<symbol, number>): ConnectionSave;
     componentDestructor(): void;
     update(): void;
 }
@@ -263,7 +242,7 @@ export interface iEditorAPI {
 }
 
 export interface iEngineLogic {
-    id: number;
+    id: symbol;
     name: string;
     graphNames: Map<number, string>;
     category_ID: CATEGORY_ID;
@@ -341,8 +320,8 @@ export interface iNodeExceptionData {
     errorId: symbol;
     msgId: string;
     msgVars?: Record<string, unknown>;
-    logicId: number;
-    nodeId: number;
+    logicId: symbol;
+    nodeId: symbol;
     fatal?: boolean;
     onClearCallback?: (data: iNodeExceptionData)=>void;
 }

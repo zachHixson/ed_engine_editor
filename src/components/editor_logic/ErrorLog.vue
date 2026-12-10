@@ -10,7 +10,7 @@ import errorIcon from '@/assets/error_decorator.svg';
 import warningIcon from '@/assets/warning_decorator.svg';
 
 const emit = defineEmits<{
-    openNodeException: [{nodeId: number, logicId: number}],
+    openNodeException: [{nodeId: symbol, logicId: symbol}],
 }>();
 
 const logicEditorStore = useLogicEditorStore();
@@ -32,7 +32,7 @@ function toggleErrorList(): void {
     errorListOpened.value = !errorListOpened.value;
 }
 
-function openNodeException(nodeId: number, logicId: number): void {
+function openNodeException(nodeId: symbol, logicId: symbol): void {
     emit('openNodeException', {nodeId, logicId});
 }
 

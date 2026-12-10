@@ -8,10 +8,8 @@ type Vec2 = Core.Vec2;
 
 export default class Logic extends Core.Asset_Base implements Core.iEditorLogic {
     private _nextGraphId: number = 0;
-    private _nextNodeId: number = 0;
-    private _nextConnectionId: number = 0;
 
-    id: number;
+    id: symbol;
     name: string;
     graphs: Graph[] = [];
     nodes: Core.iEditorNode[] = [];
@@ -23,13 +21,12 @@ export default class Logic extends Core.Asset_Base implements Core.iEditorLogic 
 
     constructor(){
         super();
-        this.id = Core.ID_Generator.newID();
+        this.id = Symbol();
         this.name = this.id.toString();
     }
 
     get category_ID(){return Core.CATEGORY_ID.LOGIC}
     get nextGraphId(){return this._nextGraphId++}
-    get nextNodeId(){return this._nextNodeId++}
     get graphNavState(): Core.NavState {
         return this.graphs.find(graph => graph.id == this.selectedGraphId)!.navState;
     }
@@ -42,32 +39,47 @@ export default class Logic extends Core.Asset_Base implements Core.iEditorLogic 
         this.graphs[this.selectedGraphId].navState.copy(newState);
     }
 
-    toSaveData(): Core.LogicSave {
+    toSaveData(assetIDs: Core.Cached_Generator<symbol, number>): Core.LogicSave {
+        const getNumGen = ()=>{
+            let next = 0;
+            return ()=>next++;
+        };
+        const nodeIDMaps: Core.NodeIDMaps<symbol, number> = {
+            assetIDs,
+            nodeIDs: new Core.Cached_Generator<symbol, number>(getNumGen()),
+        };
+        const connectionIDs = new Core.Cached_Generator<symbol, number>(getNumGen());
+
         return [
-            ...this.getBaseAssetData(),
+            ...this.getBaseAssetData(assetIDs),
             this.selectedGraphId,
             this.graphs.map(g => g.toSaveData()),
-            this.nodes.map(n => n.toSaveData()),
-            this.connections.map(c => c.toSaveData()),
+            this.nodes.map(n => n.toSaveData(nodeIDMaps)),
+            this.connections.map(c => c.toSaveData(connectionIDs, nodeIDMaps.nodeIDs)),
         ];
     }
 
-    static fromSaveData(data: Core.LogicSave, nodeAPI: Core.iEditorAPI): Logic {
-        return new Logic()._loadSaveData(data, nodeAPI);
+    static fromSaveData(data: Core.LogicSave, assetIDs: Core.Cached_Generator<number, symbol>, nodeAPI: Core.iEditorAPI): Logic {
+        return new Logic()._loadSaveData(data, assetIDs, nodeAPI);
     }
 
-    private _loadSaveData(data: Core.LogicSave, nodeAPI: Core.iEditorAPI): Logic {
-        const nodeMap = new Map<number, Core.iEditorNode>();
+    private _loadSaveData(data: Core.LogicSave, assetIDs: Core.Cached_Generator<number, symbol>, nodeAPI: Core.iEditorAPI): Logic {
+        const nodeMap = new Map<symbol, Core.iEditorNode>();
+        const newSymbol = ()=>Symbol();
+        const nodeIDMaps = {
+            assetIDs,
+            nodeIDs: new Core.Cached_Generator<number, symbol>(newSymbol)
+        };
+        const connectionIDs = new Core.Cached_Generator<number, symbol>(newSymbol);
 
-        this.loadBaseAssetData(data);
+        this.loadBaseAssetData(data, assetIDs);
 
         this.graphs = data[4].map(graph => {
             this._nextGraphId = Math.max(this._nextGraphId, graph[0] + 1);
             return Graph.fromSaveData(graph);
         });
         this.nodes = data[5].map(nodeData => {
-            this._nextNodeId = Math.max(this._nextNodeId, nodeData[1] + 1);
-            return Node.fromSaveData(nodeData, this, nodeAPI);
+            return Node.fromSaveData(nodeData, nodeIDMaps, this, nodeAPI);
         });
 
         this.nodes.forEach(node => {
@@ -75,8 +87,7 @@ export default class Logic extends Core.Asset_Base implements Core.iEditorLogic 
         });
 
         this.connections = data[6].map(connectionData => {
-            this._nextConnectionId = Math.max(this._nextConnectionId, connectionData[0] + 1);
-            return Node_Connection.fromSaveData(connectionData, nodeMap);
+            return Node_Connection.fromSaveData(connectionData, connectionIDs, nodeIDMaps.nodeIDs, nodeMap);
         });
 
         //dispatch node event
@@ -136,7 +147,7 @@ export default class Logic extends Core.Asset_Base implements Core.iEditorLogic 
     }
 
     addNode(templateId: string, pos: Vec2, nodeAPI: Core.iEditorAPI, nodeRef?: Core.iEditorNode): Core.iEditorNode {
-        const newNode = nodeRef ?? new Node(templateId, this.nextNodeId, pos, this, this.selectedGraphId, nodeAPI);
+        const newNode = nodeRef ?? new Node(templateId, Symbol(), pos, this, this.selectedGraphId, nodeAPI);
 
         this.nodes.push(newNode);
 
@@ -144,9 +155,9 @@ export default class Logic extends Core.Asset_Base implements Core.iEditorLogic 
     }
 
     deleteNode(nodeRef: Core.iEditorNode): void {
-        let nodeIdx = -1;
+        let nodeIdx: number | null = null;
 
-        for (let i = 0; nodeIdx < 0 && i < this.nodes.length; i++){
+        for (let i = 0; nodeIdx == null && i < this.nodes.length; i++){
             const node = this.nodes[i];
 
             if (node.nodeId == nodeRef.nodeId){
@@ -154,18 +165,16 @@ export default class Logic extends Core.Asset_Base implements Core.iEditorLogic 
             }
         }
 
+        if (nodeIdx == null) return;
+
         this.nodes.splice(nodeIdx, 1);
     }
 
     addConnection(connectionObj: Core.iNodeConnection): void {
-        if (!connectionObj.id){
-            connectionObj.id = this._nextConnectionId++;
-        }
-
         this.connections.push(connectionObj);
     }
 
-    removeConnection(id: number, connectionobj?: Core.iNodeConnection): boolean {
+    removeConnection(id: symbol, connectionobj?: Core.iNodeConnection): boolean {
         for (let i = 0; i < this.connections.length; i++){
             const connection = this.connections[i];
 

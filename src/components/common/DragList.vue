@@ -6,7 +6,7 @@ export interface iChangeEventProps {
 </script>
 
 <script setup lang="ts">
-import { ref, shallowRef, computed, nextTick, onMounted, onBeforeUnmount } from 'vue';
+import { shallowRef, onMounted, onBeforeUnmount } from 'vue';
 import Core from '@/core';
 
 const DRAG_DIST = 20;

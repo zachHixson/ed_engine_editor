@@ -10,8 +10,8 @@ import { useI18nStore } from '@/stores/I18n';
 
 type DestinationRoom = {
     name: string;
-    id: number,
-    value: number | null,
+    id: symbol,
+    value: symbol | null,
 };
 
 const { t } = useI18nStore();
@@ -26,7 +26,7 @@ const emit = defineEmits<{
     exitPropSet: [Partial<Core.Instance_Exit>],
 }>();
 
-const genericNoOption: DestinationRoom = { name: t('generic.no_option'), id: -1, value: null };
+const genericNoOption: DestinationRoom = { name: t('generic.no_option'), id: Symbol(), value: null };
 
 const destinationRooms = computed<DestinationRoom[]>(()=>{
     const rooms = gameDataStore.getAllRooms.map(r => ({
@@ -44,7 +44,7 @@ const destinationRoomExits = computed(()=>{
     const destRoom = allRooms.find(r => r.id == props.selectedExit.destinationRoom);
     const destExits = destRoom?.instances.toArray().filter(instance => instance.TYPE == Core.INSTANCE_TYPE.EXIT && instance.id != props.selectedExit.id);
     const options = destExits?.map(e => ({
-        name: e.name,
+        name: e.name || 'Exit',
         id: e.id,
         value: e.id,
     })) ?? [];
@@ -69,7 +69,7 @@ function setExitName(newName: string): void {
         <div class="heading">{{t('room_editor.exit_properties_heading')}}</div>
         <div class="control">
             <label for="exitName">{{ t('room_editor.exit_name') }}:</label>
-            <input id="exitName" type="text" :value="selectedExit.name" v-tooltip="t('room_editor.tt_exit_name')"
+            <input id="exitName" type="text" :value="selectedExit.name" v-tooltip="t('room_editor.tt_exit_name')" :placeholder="t('room_editor.unnamed_exit')"
                 @change="setExitName(($event.target as HTMLInputElement).value)" v-input-active/>
         </div>
         <div class="control">
@@ -107,7 +107,7 @@ function setExitName(newName: string): void {
                 class="custom-select"
                 :value="selectedExit.destinationRoom"
                 :items="destinationRooms"
-                @change="setExitProp({destinationRoom: ($event as number | null)})"
+                @change="setExitProp({destinationRoom: ($event as symbol | null)})"
                 v-tooltip="t('room_editor.tt_exit_dest_room')"></SearchDropdown>
         </div>
         <div v-show="!selectedExit.isEnding && selectedExit.destinationRoom !== null" class="control">
@@ -117,7 +117,7 @@ function setExitName(newName: string): void {
                 class="custom-select"
                 :value="selectedExit.destinationExit"
                 :items="destinationRoomExits"
-                @change="setExitProp({destinationExit: ($event as number | null)})"
+                @change="setExitProp({destinationExit: ($event as symbol | null)})"
                 v-tooltip="t('room_editor.tt_exit_dest_exit')"></SearchDropdown>
         </div>
     </div>

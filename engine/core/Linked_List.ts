@@ -78,6 +78,21 @@ export class Linked_List<T>{
         return null;
     }
 
+    findAll(searchFunc = (a: T) => a == a): T[] {
+        const foundItems = new Array<T>();
+        let current = this._start;
+
+        while (current) {
+            if (searchFunc(current.val)) {
+                foundItems.push(current.val);
+            }
+
+            current = current.next;
+        }
+
+        return foundItems;
+    }
+
     push(val: T): void {
         let newNode;
 
@@ -112,7 +127,7 @@ export class Linked_List<T>{
             this._length = 0;
             return returnVal;
         }
-        
+
         return null;
     }
 

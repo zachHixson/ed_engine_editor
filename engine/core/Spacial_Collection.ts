@@ -3,7 +3,7 @@ import { Linked_List, Node as LL_Node } from "./Linked_List";
 import { mod } from './Util';
 
 interface iSpacialObject<T> {
-    id: number,
+    id: symbol,
     pos: Vec2,
     clone(): T,
 }
@@ -12,7 +12,7 @@ export class Spacial_Collection<T extends iSpacialObject<T>> {
     private _size: number;
     private _divisions: number;
     private _cellDimensions: number;
-    private _map: Map<number, Spacial_Reference<T>> = new Map();
+    private _map: Map<symbol, Spacial_Reference<T>> = new Map();
     private _spacialGrid: Linked_List<Spacial_Reference<T>>[];
 
     constructor(size: number, divisions: number) {
@@ -38,7 +38,7 @@ export class Spacial_Collection<T extends iSpacialObject<T>> {
         spacialReference.gridCell = cell;
     }
 
-    remove(id: number): T | null {
+    remove(id: symbol): T | null {
         const spacialRef = this._map.get(id);
 
         spacialRef?.gridCell?.removeByNodeRef(spacialRef.gridNode!);
@@ -58,12 +58,12 @@ export class Spacial_Collection<T extends iSpacialObject<T>> {
 
     toArray(): T[] {
         const outArr = new Array(this._map.size);
-        this._map.forEach((spacialRef, idx) => outArr[idx] = spacialRef.data);
-
+        let i = 0;
+        this._map.forEach(spacialRef => outArr[i++] = spacialRef.data);
         return outArr;
     }
 
-    getById(id: number): T | null {
+    getById(id: symbol): T | null {
         return this._map.get(id)?.data ?? null;
     }
 
@@ -87,7 +87,7 @@ export class Spacial_Collection<T extends iSpacialObject<T>> {
         return foundItems;
     }
 
-    updatePosition(id: number): void {
+    updatePosition(id: symbol): void {
         const spacialRef = this._map.get(id);
 
         if (!spacialRef) return;

@@ -4,7 +4,6 @@ import ArtEditor from './editor_art/ArtMain.vue';
 import ObjectEditor from './editor_object/ObjectMain.vue';
 import LogicEditor from './editor_logic/LogicMain.vue';
 import type { DialogBoxProps } from './DialogBox.vue';
-import type { Asset_Base } from '@engine/core/core';
 
 import { computed } from 'vue';
 import { useMainStore, EDITOR_ID } from '@/stores/Main';
@@ -14,8 +13,8 @@ const mainStore = useMainStore();
 const assetBrowserStore = useAssetBrowserStore();
 
 const emit = defineEmits<{
-    assetChanged: [number],
-    openNodeException: [{nodeId: number, logicId: number}],
+    assetChanged: [symbol],
+    openNodeException: [{nodeId: symbol, logicId: symbol}],
     dialogOpen: [DialogBoxProps],
 }>();
 

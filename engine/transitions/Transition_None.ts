@@ -9,7 +9,7 @@ export default class Transition_Fade extends Transition_Base {
         super(gl, renderer);
     }
 
-    start(roomId: number): void {
+    start(roomId: symbol): void {
         this.onRoomLoad.emit(roomId);
         this.onCompleted.emit();
     }

@@ -27,7 +27,7 @@ export default class Transition_Fade extends Transition_Base {
     `;
     get type(){return TRANSITION_TYPE.FADE};
 
-    private _roomId: number = -1;
+    private _roomId: symbol | null = null;
     private _progress: number = 0;
     private _transitioned = false;
 
@@ -54,7 +54,7 @@ export default class Transition_Fade extends Transition_Base {
         this._geoAttrib.set(new Float32Array(Transition_Fade._planeGeo), 2, this._gl.FLOAT);
     }
 
-    start(roomId: number): void {
+    start(roomId: symbol): void {
         this._active = true;
         this._roomId = roomId;
         this._progress = 0;
@@ -62,7 +62,7 @@ export default class Transition_Fade extends Transition_Base {
     }
 
     render(deltaTime: number): void {
-        if (!this.active) return;
+        if (!(this.active && this._roomId)) return;
 
         const opacity = (-Math.cos(this._progress * 2 * Math.PI) + 1) / 2
 

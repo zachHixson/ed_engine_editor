@@ -5,7 +5,6 @@ import { useRoomEditorStore, ROOM_TOOL_TYPE } from '@/stores/RoomEditor';
 import { useI18nStore } from '@/stores/I18n';
 import Core from '@/core';
 import type { imEvent } from '../RoomEditWindow.vue';
-import { checkNameCollisions } from '../Properties.vue';
 
 const { Vec2 } = Core;
 type Vec2 = Core.Vec2;
@@ -16,6 +15,7 @@ export type ExitAddProps = {actionType: ROOM_ACTION.EXIT_ADD, exitRef?: Core.Ins
 export function useAdd(args: iActionArguments){
 
     const roomEditorStore = useRoomEditorStore();
+    const { t } = useI18nStore();
 
     class Add_Brush extends Tool_Base {
         private _mouseDown = false;
@@ -27,14 +27,14 @@ export function useAdd(args: iActionArguments){
             switch (asset.category_ID){
                 case Core.CATEGORY_ID.SPRITE:
                     const sprite = asset as Core.Sprite;
-                    return new Core.Instance_Sprite(args.props.selectedRoom.curInstId, pos, sprite);
+                    return new Core.Instance_Sprite(Symbol(), pos, sprite);
                 case Core.CATEGORY_ID.OBJECT:
                     const object = asset as Core.Game_Object;
-                    return new Core.Instance_Object(args.props.selectedRoom.curInstId, pos!, object);
+                    return new Core.Instance_Object(Symbol(), pos!, object);
                 case Core.CATEGORY_ID.LOGIC:
                     const logicName = asset.name;
                     const logicId = asset.id;
-                    return new Core.Instance_Logic(args.props.selectedRoom.curInstId, pos, logicId, logicName);
+                    return new Core.Instance_Logic(Symbol(), pos, logicId, logicName);
                 default:
                     return null;
             }
@@ -42,23 +42,18 @@ export function useAdd(args: iActionArguments){
 
         private _instanceFromCopy(pos: Readonly<Vec2>): Core.Instance_Base | null {
             const selectedInstance = args.editorSelection.value;
-            const { t } = useI18nStore();
 
             if (!selectedInstance) return null;
 
             const newInstance = selectedInstance.clone();
-            newInstance.id = args.props.selectedRoom.curInstId;
-            newInstance.name = (()=>{
-                const roomInstances = args.props.selectedRoom.instances;
-                const newName = newInstance.name + '_' + newInstance.id;;
-                return checkNameCollisions(newInstance.id, newName, roomInstances, t('room_editor.duplicate_name_suffix'));
-            })();
+            newInstance.id = Symbol();
+            newInstance.name = '';
             newInstance.pos.copy(pos);
 
             return newInstance;
         }
 
-        private _getInstancesAtPos(cell: Vec2, id: number): Core.Instance_Base[] {
+        private _getInstancesAtPos(cell: Vec2, id: symbol): Core.Instance_Base[] {
             return args.props.selectedRoom.getInstancesInRadius(cell, 0)
                 .filter(inst =>{
                     const samePos = inst.pos.equalTo(cell);
@@ -148,12 +143,26 @@ export function useAdd(args: iActionArguments){
 
     function actionExitAdd(data: Core.ActionCallbackData, makeCommit = true): Required<ExitAddProps> {
         const {exitRef, pos} = data as ExitAddProps;
-        const newExit = exitRef ?? new Core.Instance_Exit(args.props.selectedRoom.curInstId, pos);
-        const newExitName = useI18nStore().t('room_editor.new_exit_prefix') + newExit.id;
+        const newExit = exitRef ?? new Core.Instance_Exit(Symbol(), pos);
+        const existingExits = args.props.selectedRoom.instances.findAll(inst => inst.TYPE == Core.INSTANCE_TYPE.EXIT);
+        const highestExitNum = (()=>{
+            let highest: number = -1;
+
+            existingExits.forEach(exit => {
+                const splits = exit.name.split('_');
+                const lastSplit = parseInt(splits[splits.length - 1]);
+
+                if (Number.isInteger(lastSplit) && lastSplit > highest) {
+                    highest = lastSplit;
+                }
+            });
+
+            return highest;
+        })() + 1;
+        const newExitName = t('room_editor.new_exit_prefix') + highestExitNum.toString();
+
         args.props.selectedRoom.addInstance(newExit);
-
         newExit.name = newExitName;
-
         RoomMainEventBus.onInstanceAdded.emit(newExit);
 
         if (makeCommit){

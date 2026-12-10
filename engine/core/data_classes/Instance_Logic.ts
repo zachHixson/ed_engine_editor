@@ -2,9 +2,10 @@ import { Vec2 } from "linearz";
 import { Instance_Object, InstanceObjectSave } from "./Instance_Object";
 import { Game_Object } from "./Game_Object";
 import { iEngineLogic } from "@engine/core/LogicInterfaces";
-import type { AssetMap } from "@engine/core/interfaces";
 import { INSTANCE_TYPE } from "@engine/core/Enums";
 import { u32ToVec2 } from "@engine/core/Util";
+import type { AssetMap } from "@engine/core/interfaces";
+import type { IDMapGroup } from "./Instance_Base";
 
 export type InstanceLogicSave = [
     ...InstanceObjectSave,
@@ -14,20 +15,20 @@ export type InstanceLogicSave = [
 export class Instance_Logic extends Instance_Object {
     private static readonly _placeHolderObject = (()=>{
         const obj = new Game_Object();
-        obj.id = -1;
+        obj.id = Symbol();
         return obj;
     })();
 
-    static LOGIC_ICON_ID = 'LOGIC_ICON';
+    static LOGIC_ICON_ID = Symbol('INSTANCE_LOGIC_ICON');
     static LOGIC_ICON = [new ImageData(1, 1)];
 
-    logicId: number;
+    logicId: symbol;
     logicScript: iEngineLogic | null = null;
 
-    constructor(id: number, pos = new Vec2(), logicScriptId: number, logicScriptName: string){
+    constructor(id: symbol, pos = new Vec2(), logicScriptId: symbol, logicScriptName: string){
         super(id, pos, Instance_Logic._placeHolderObject);
 
-        this.name = logicScriptName + '_' + logicScriptId;
+        this.name = '';
         this.logicId = logicScriptId;
     }
 
@@ -38,7 +39,7 @@ export class Instance_Logic extends Instance_Object {
         //Don't create an object reference until the user actually tries to access it
         if (this._objRef == Instance_Logic._placeHolderObject){
             const obj = new Game_Object();
-            obj.id = -Math.random();
+            obj.id = Symbol();
             this._objRef = obj;
         }
 
@@ -58,9 +59,9 @@ export class Instance_Logic extends Instance_Object {
         return clone;
     }
 
-    override toSaveData(): InstanceLogicSave {
+    override toSaveData(idMaps: IDMapGroup<symbol, number>): InstanceLogicSave {
         return [
-            ...super.toSaveData(),
+            ...super.toSaveData(idMaps),
             this.logicId,
         ] as unknown as InstanceLogicSave;
     }
@@ -70,12 +71,12 @@ export class Instance_Logic extends Instance_Object {
         return !map?.get(this.logicId);
     }
 
-    static fromSaveData(data: InstanceObjectSave, objMap: Map<number, Game_Object>): Instance_Logic {
+    static fromSaveData(data: InstanceObjectSave, idMap: IDMapGroup<number, symbol>, objMap: Map<symbol, Game_Object>): Instance_Logic {
         const lData = data as unknown as InstanceLogicSave;
         const instance = new Instance_Logic(
-            lData[0],
+            idMap.instanceIDs.getVal(lData[0]),
             u32ToVec2(lData[3]),
-            lData[13],
+            idMap.assetIDs.getVal(lData[13]),
             ""
         );
         const srcObjId = lData[10];
@@ -83,15 +84,16 @@ export class Instance_Logic extends Instance_Object {
         instance.name = lData[1];
 
         if (srcObjId >= 0){
-            instance._objRef = objMap.get(srcObjId)!;
+            const objId = idMap.assetIDs.getVal(srcObjId);
+            instance._objRef = objMap.get(objId)!;
         }
 
-        instance.logicId = lData[13];
+        instance.logicId = idMap.assetIDs.getVal(lData[13]);
 
         return instance;
     }
 
-    setLogic(logicMap: Map<number, iEngineLogic>): void {
+    setLogic(logicMap: Map<symbol, iEngineLogic>): void {
         this.logicScript = logicMap.get(this.logicId)!;
     }
 

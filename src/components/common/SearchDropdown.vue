@@ -12,7 +12,7 @@ const { t } = useI18nStore();
 const props = withDefaults(defineProps<{
     items: Array<{
         name: string,
-        id: number | string,
+        id: number | string | symbol,
         value: unknown,
         thumbnail?: ImageData,
     }>;
@@ -32,7 +32,7 @@ const boxEl = ref<HTMLDivElement>();
 const searchEl = ref<HTMLInputElement>();
 const dropdownEl = ref<HTMLDivElement>();
 
-const selectedId = ref<number | string>(-1);
+const selectedId = ref<number | string | symbol>(-1);
 const open = ref(false);
 const searchQuery = ref<string>('');
 

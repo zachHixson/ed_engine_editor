@@ -38,7 +38,7 @@ export default function useConnection(
     function relinkConnections(): void {
         const nodeEls = nodeRefs.value;
         const connectionEls = connectionRefs.value;
-        const nodeInfo = new Map<number, iRelinkInfo>();
+        const nodeInfo = new Map<symbol, iRelinkInfo>();
 
         nodeEls.forEach(nodeEl => {
             const info = nodeEl.getRelinkInfo();
@@ -101,7 +101,7 @@ export default function useConnection(
         endNode?.onRemoveConnection && endNode.onRemoveConnection(connectionObj);
 
         if (makeCommit){
-            const data = {actionType: LOGIC_ACTION.DISCONNECT, connectionObj: Object.assign(new Node_Connection({id: 0}), connectionObj)};
+            const data = {actionType: LOGIC_ACTION.DISCONNECT, connectionObj: Object.assign(new Node_Connection({id: Symbol()}), connectionObj)};
             const prevSocket = undoStore.cache.get('prev_socket');
 
             Object.assign(data.connectionObj, prevSocket);
@@ -126,7 +126,7 @@ export default function useConnection(
         }
 
         if (makeCommit){
-            const clonedList = connectionObjList.map(connection => Object.assign(new Node_Connection({id: 0}), connection));
+            const clonedList = connectionObjList.map(connection => Object.assign(new Node_Connection({id: Symbol()}), connection));
             const connectionObjMap = new Map<iEditorLogic, iNodeConnection[]>
             const data = {actionType: LOGIC_ACTION.BATCH_REMOVE_CONNECTIONS, connectionObjList, connectionObjMap};
 

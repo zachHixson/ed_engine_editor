@@ -2,7 +2,7 @@
 export const AssetBrowserEventBus = {
     onSelectAsset: new Core.Event_Emitter<(asset: Core.Asset_Base, catId?: Core.CATEGORY_ID)=>void>(),
     onScroll: new Core.Event_Emitter<()=>void>(),
-    reqDrawThumbnail: new Core.Event_Emitter<(id?: number)=>void>(),
+    reqDrawThumbnail: new Core.Event_Emitter<(id?: symbol)=>void>(),
 };
 </script>
 
@@ -174,7 +174,7 @@ function selectAdjacent(delAsset: Core.Asset_Base): void {
     selectAsset(newSelection!, delAsset.category_ID);
 }
 
-function updateAsset(id?: number): void {
+function updateAsset(id?: symbol): void {
     AssetBrowserEventBus.reqDrawThumbnail.emit(id);
 }
 
@@ -247,7 +247,7 @@ function scrollHandler(): void {
                         <DragList @order-changed="orderChanged">
                             <Asset
                                 v-for="item in selectedList"
-                                :key="item.id + Math.random()"
+                                :key="item.id"
                                 :asset="item"
                                 :defaultIcon="selected_category.icon"
                                 :assetBrowserEventBus="AssetBrowserEventBus"

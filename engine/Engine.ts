@@ -33,6 +33,7 @@ import { KEY_STATE, TRANSITION_TYPE } from '@engine/core/Enums';
 import type { E_KEYBOARD, E_MESSAGE, E_MOUSE_BUTTON, E_MOUSE_MOVE } from './core/nodes/Cat_Events';
 
 import * as Physics from './Physics';
+import { Cached_Generator } from './core/Cached_Generator';
 export * as Core from '@engine/core/core';
 
 declare global {
@@ -53,7 +54,7 @@ interface iEngineCallbacks {
 
 interface iCollisionMapping {
     sourceInstance: Instance_Base,
-    collisions: Map<number, {
+    collisions: Map<symbol, {
         instance: Instance_Base,
         normal?: Vec2,
         startCollision: number,
@@ -93,7 +94,7 @@ export class Engine implements iEngineCallbacks {
     private _nextAnimationFrame: number = -1;
     private _keymap: Map<string, KEY_STATE> = new Map();
     private _nodeEventMap: Map<string, Array<Instance_Object>> = new Map();
-    private _collisionMap: Map<number, iCollisionMapping> = new Map();
+    private _collisionMap: Map<symbol, iCollisionMapping> = new Map();
     private _globalVariables: Map<string, iEngineVariable> = new Map();
     private _gameData: iGameData;
     private _mouse = {
@@ -144,7 +145,6 @@ export class Engine implements iEngineCallbacks {
             if (callbacks.restart) this.restart = callbacks.restart;
         }
 
-        this._linkLogic();
         window.IS_ENGINE = false;
 
         //setup static properties
@@ -159,7 +159,7 @@ export class Engine implements iEngineCallbacks {
     get keyMap(){return this._keymap}
     get isRunning(){return this._timeStart >= 0}
 
-    loadRoom = (roomId: number): void =>{
+    loadRoom = (roomId: symbol): void =>{
         const room = this._gameData.rooms.find((r: Room) => r.id == roomId)!;
 
         this._loadedRoom && this._loadedRoom.clearSpacialData();
@@ -356,14 +356,15 @@ export class Engine implements iEngineCallbacks {
         type serialLogic = tSerializedGameData["logic"][number];
 
         const loadedData = {} as iGameData;
-        const spriteMap = new Map<number, Sprite>();
-        const objectMap = new Map<number, Game_Object>();
-        const logicMap = new Map<number, iEngineLogic>();
+        const spriteMap = new Map<symbol, Sprite>();
+        const objectMap = new Map<symbol, Game_Object>();
+        const logicMap = new Map<symbol, iEngineLogic>();
         const assetMap: AssetMap = {
             sprite: spriteMap,
             object: objectMap,
             engineLogic: logicMap,
         };
+        const assetIDs = new Cached_Generator<number, symbol>(()=>Symbol());
         let parsedJson: tSerializedGameData;
 
         try {
@@ -374,44 +375,31 @@ export class Engine implements iEngineCallbacks {
             throw e;
         }
 
-        loadedData.startRoom = parsedJson.startRoom ?? 0;
-
         loadedData.logic = parsedJson.logic.map((l: serialLogic) => {
-            const logic = new Logic(l, this);
+            const logic = new Logic(l, assetIDs, this);
             logicMap.set(logic.id, logic);
             return logic;
         });
 
         loadedData.sprites = parsedJson.sprites.map((s: serialSprite) => {
-            const sprite = Sprite.fromSaveData(s);
+            const sprite = Sprite.fromSaveData(s, assetIDs);
             spriteMap.set(sprite.id, sprite);
             return sprite;
         });
 
         loadedData.objects = parsedJson.objects.map((o: serialObject) => {
-            const object = Game_Object.fromSaveData(o, spriteMap);
+            const object = Game_Object.fromSaveData(o, assetIDs, spriteMap, logicMap);
             objectMap.set(object.id, object);
             return object;
         });
 
-        loadedData.rooms = parsedJson.rooms.map((r: serialRoom) => Room.fromSaveData(r, assetMap));
+        loadedData.rooms = parsedJson.rooms.map((r: serialRoom) => Room.fromSaveData(r, assetIDs, assetMap));
+
+        loadedData.startRoom = parsedJson.startRoom ? assetIDs.getVal(parsedJson.startRoom) : loadedData.rooms[0].id;
 
         loadedData.logic.forEach(logic => logic.dispatchAfterGameDataLoaded());
 
         return loadedData;
-    }
-
-    private _linkLogic = (): void =>{
-        const objects = this._gameData.objects;
-        const logicScripts = this._gameData.logic;
-        const logicMap = new Map<number, Logic>();
-
-        logicScripts.forEach(l => logicMap.set(l.id, l));
-
-        for (let i = 0; i < objects.length; i++){
-            const curObj = objects[i];
-            curObj.logicScript = logicMap.get(curObj.logicScriptId ?? -1) ?? null;
-        }
     }
 
     private _bindInputEvents = ()=>{
@@ -553,7 +541,7 @@ export class Engine implements iEngineCallbacks {
         this._nodeEventMap = new Map();
     }
 
-    private _filterOverlapping = ({id, pos, TYPE}: {id: number, pos: Vec2, TYPE: INSTANCE_TYPE}): Instance_Base[] =>{
+    private _filterOverlapping = ({id, pos, TYPE}: {id: symbol, pos: Vec2, TYPE: INSTANCE_TYPE}): Instance_Base[] =>{
         const broadCheck = this.room!.getInstancesInRadius(pos, 32);
         return broadCheck.filter(checkEntity => (
                 checkEntity.pos.x + 16 > pos.x &&
@@ -610,7 +598,7 @@ export class Engine implements iEngineCallbacks {
         this.onStop.emit();
     }
 
-    getRoomData = (roomId: number): Room | undefined => {
+    getRoomData = (roomId: symbol): Room | undefined => {
         return this._gameData.rooms.find(room => room.id == roomId);
     }
 

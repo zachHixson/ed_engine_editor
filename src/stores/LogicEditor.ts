@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia';
 import { NAV_TOOL_TYPE } from '@/components/common/NavControlPanel.vue';
-import type Core from '@/core';
+import Core from '@/core';
 
 export interface iState {
     selectedNavTool: NAV_TOOL_TYPE | null,
@@ -10,6 +10,7 @@ export interface iState {
     clipboard: {
         nodeData: Core.NodeSave[],
         connectionData: Core.ConnectionSave[],
+        assetIDs: Core.Cached_Generator<number, symbol>,
     },
     errors: ReadonlyArray<Core.iNodeExceptionData>,
 }
@@ -23,6 +24,7 @@ export const useLogicEditorStore = defineStore('LogicEditor', {
         clipboard: {
             nodeData: [],
             connectionData: [],
+            assetIDs: new Core.Cached_Generator<number, symbol>(()=>{throw new Error('Empty Core Cache')}),
         },
         errors: [],
     }),
@@ -39,9 +41,10 @@ export const useLogicEditorStore = defineStore('LogicEditor', {
         selectNavTool(newTool: NAV_TOOL_TYPE | null){ this.selectedNavTool = newTool },
         setOpenCategory(category: string | null){ this.openCategory = category },
         setGraphPanelState(newState: boolean){ this.graphPanelOpen = newState },
-        setClipboard(nodeData: Core.NodeSave[], connectionData: Core.ConnectionSave[]){
+        setClipboard(nodeData: Core.NodeSave[], connectionData: Core.ConnectionSave[], assetIDMap: Core.Cached_Generator<number, symbol>){
             this.clipboard.nodeData = nodeData;
             this.clipboard.connectionData = connectionData;
+            this.clipboard.assetIDs = assetIDMap;
         },
         addError(newError: Core.iNodeExceptionData) {
             const errors = this.errors as Core.iNodeExceptionData[];

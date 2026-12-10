@@ -40,7 +40,7 @@ function setInstProp(propObj: Partial<Core.Instance_Sprite>): void {
         </div>
         <div class="control">
             <label for="name">{{ t('room_editor.instance_name') }}:</label>
-            <input id="name" type="text" :value="selectedSprite.name" v-tooltip="t('room_editor.tt_inst_name')"
+            <input id="name" type="text" :value="selectedSprite.name" v-tooltip="t('room_editor.tt_inst_name')" :placeholder="selectedSprite.sprite!.name"
                 @change="setInstanceName(($event.target as HTMLInputElement).value)" v-input-active/>
         </div>
         <div class="control">

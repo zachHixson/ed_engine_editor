@@ -1,6 +1,6 @@
 <script lang="ts">
 export interface iRelinkInfo {
-    id: number;
+    id: symbol;
     inSockets: Map<string, InstanceType<typeof Socket>>;
     outSockets: Map<string, InstanceType<typeof Socket>>;
 }

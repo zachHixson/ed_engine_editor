@@ -4,11 +4,13 @@ import SearchDropdown from '@/components/common/SearchDropdown.vue';
 
 import { computed } from 'vue';
 import { useI18nStore } from '@/stores/I18n';
+import { useGameDataStore } from '@/stores/GameData';
 import Core from '@/core';
 
 import eyedropperIcon from '@/assets/eye_dropper.svg';
 
 const { t } = useI18nStore();
+const gameDataStore = useGameDataStore();
 
 const props = defineProps<{
     selectedInstance: Core.Instance_Base | null;
@@ -20,7 +22,27 @@ const emit = defineEmits<{
     camPropSet: [Partial<Core.Camera>],
 }>();
 
-const followObjName = computed(()=>props.selectedRoom.instances.find(i => i.id == props.camera.followObjId)?.name ?? 'none');
+const followObjName = computed(()=>{
+    const instance = props.selectedRoom.instances.find(i => i.id == props.camera.followObjId);
+
+    if (!instance) {
+        return t('room_editor.no_follow_obj');
+    }
+
+    const instName = instance.name;
+
+    if (instName.length > 0) {
+        return instName;
+    }
+
+    switch (instance.TYPE) {
+        case Core.INSTANCE_TYPE.SPRITE: return (<Core.Instance_Sprite>instance).sprite!.name;
+        case Core.INSTANCE_TYPE.OBJECT: return (<Core.Instance_Object>instance).objRef!.name;
+        case Core.INSTANCE_TYPE.LOGIC: return gameDataStore.getAllLogic.find(logic => logic.id == (<Core.Instance_Logic>instance).logicId);
+        case Core.INSTANCE_TYPE.EXIT: return t('room_editor.unnamed_exit');
+        default: throw new Error('Unknown follow instance type');
+    }
+});
 
 function setCamProp(propObj: Partial<Core.Camera>): void {
     emit('camPropSet', propObj);

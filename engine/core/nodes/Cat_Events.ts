@@ -182,12 +182,16 @@ export type E_KEYBOARD = {
         id: 'e_keyboard',
         isEvent: true,
         category,
-        widget: {
+        widget: ()=>({
             type: WIDGET_TYPE.KEY,
-        },
+            data: {
+                code: null,
+                key: null,
+            }
+        }),
         outTriggers: [KEY.KEY_DOWN, KEY.KEY_PRESSED, KEY.KEY_UP],
         execute(this: iEngineNode, eventContext: iEventContext, data: E_KEYBOARD['data']){
-            const { code } = this.getWidgetData() as WidgetKey['widget']['data'];
+            const { code } = this.getWidgetData() as WidgetKey['data'];
 
             if (data.code == code){
                 switch (data.type){

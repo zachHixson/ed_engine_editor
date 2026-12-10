@@ -14,7 +14,7 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{
-    instDeleted: [{id?: number, commit: boolean}],
+    instDeleted: [{id?: symbol, commit: boolean}],
 }>();
 
 function deleteAllType(): void {
