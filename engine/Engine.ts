@@ -79,12 +79,16 @@ export class Engine implements iEngineCallbacks {
 
     static readonly VERSION = '0.1.0';
     static readonly DEFAULT_ACTION_KEY = 'Space';
+    static readonly FIXED_TIMESTEP = 1 / 60;
+    static readonly MAX_FRAME_DELTA = 0.25;
+    private static readonly _TIMESTEP_EPSILON = 1e-9;
 
     private _canvas: HTMLCanvasElement;
     private _gl: WebGL2RenderingContext;
     private _timeStart: number = -1;
     private _curTime: number = 0;
     private _deltaTime: number = 0;
+    private _accumulator: number = 0;
     private _lastLoopTimestamp: number = 0;
     private _awayTime: number = 0;
     private _loadedRoom: Room = new Room();
@@ -191,46 +195,62 @@ export class Engine implements iEngineCallbacks {
         });
     }
 
-    private _updateLoop = (time: number): void =>{
-        this._curTime = time;
-        this._deltaTime = Math.max((time - this._lastLoopTimestamp - this._awayTime) / 1000, 0);
+    private _updateLoop = (time: number): void => {
+        const rawDelta = Math.max((time - this._lastLoopTimestamp - this._awayTime) / 1000, 0);
+        const frameDelta = Math.min(rawDelta, Engine.MAX_FRAME_DELTA);
         this._awayTime = 0;
-
-        this._update();
-
         this._lastLoopTimestamp = time;
+        this._accumulator += frameDelta;
 
-        if (this.isRunning){
+        window.IS_ENGINE = true;
+
+        try {
+            while (this._accumulator + Engine._TIMESTEP_EPSILON >= Engine.FIXED_TIMESTEP) {
+                this._accumulator = Math.max(this._accumulator - Engine.FIXED_TIMESTEP, 0);
+                this._curTime += Engine.FIXED_TIMESTEP * 1000;
+                this._deltaTime = Engine.FIXED_TIMESTEP;
+                this._stepUpdate();
+
+                if (!this.isRunning) {
+                    return;
+                }
+            }
+
+            this._deltaTime = frameDelta;
+            this._render(frameDelta);
+        }
+        finally {
+            window.IS_ENGINE = false;
+        }
+
+        if (this.isRunning) {
             this._nextAnimationFrame = requestAnimationFrame(this._updateLoop);
         }
     }
 
-    private _update = (): void =>{
-        window.IS_ENGINE = true;
-
+    private _stepUpdate = (): void => {
         this._dispatchInputEvents();
 
-        if (this.enableUpdate){
-            try{
+        if (this.enableUpdate) {
+            try {
                 this._updateInstances();
                 this._updateAnimations();
                 this._mapInstanceOverlaps();
                 this._dispatchCollisionEvents();
                 this._updateCamera();
             }
-            catch(e){
+            catch (e) {
                 console.error(e);
                 this.stop();
-                return;
             }
         }
+    }
 
+    private _render = (frameDelta: number): void => {
         this._renderer.render();
-        this._transition.render(this.deltaTime);
-        this._dialogBox.render(this.deltaTime);
-        this._dialogFullscreen.render(this.deltaTime);
-
-        window.IS_ENGINE = false;
+        this._transition.render(frameDelta);
+        this._dialogBox.render(frameDelta);
+        this._dialogFullscreen.render(frameDelta);
     }
 
     private _dispatchInputEvents = (): void => {
@@ -557,6 +577,9 @@ export class Engine implements iEngineCallbacks {
         this._timeStart = performance.now();
         this._curTime = this._timeStart;
         this._lastLoopTimestamp = this._timeStart;
+        this._accumulator = 0;
+        this._awayTime = 0;
+        this._deltaTime = 0;
 
         this._bindInputEvents();
 
@@ -579,8 +602,9 @@ export class Engine implements iEngineCallbacks {
             }
         }
 
-        this._update();
-        requestAnimationFrame(this._updateLoop);
+        this._updateCamera();
+        this._render(0);
+        this._nextAnimationFrame = requestAnimationFrame(this._updateLoop);
         window.IS_ENGINE = false;
 
         Instance_Exit.bindEngineEvents(this);
@@ -593,6 +617,9 @@ export class Engine implements iEngineCallbacks {
         this._nodeEventMap = new Map();
         this._collisionMap = new Map();
         this._globalVariables = new Map();
+        this._accumulator = 0;
+        this._deltaTime = 0;
+        this._awayTime = 0;
         this._timeStart = -1;
         window.IS_ENGINE = false;
         this.onStop.emit();
